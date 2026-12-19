@@ -1,0 +1,445 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "admin_emails": {
+                  Row: {
+                    "created_at": string,"email": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_logs": {
+                  Row: {
+                    "created_at": string,"error": string | null,"id": string,"input_tokens": number | null,"latency_ms": number | null,"model": string,"ok": boolean,"output_tokens": number | null,"prompt_name": string,"ref_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model": string,"ok": boolean,"output_tokens"?: number | null,"prompt_name": string,"ref_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"error"?: string | null,"id"?: string,"input_tokens"?: number | null,"latency_ms"?: number | null,"model"?: string,"ok"?: boolean,"output_tokens"?: number | null,"prompt_name"?: string,"ref_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"builders": {
+                  Row: {
+                    "college_optional": string | null,"created_at": string,"full_name": string,"github_username": string | null,"grad_year_optional": number | null,"id": string,"links": NonNullable<Json>,"phone_optional": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "college_optional"?: string | null,"created_at"?: string,"full_name": string,"github_username"?: string | null,"grad_year_optional"?: number | null,"id": string,"links"?: NonNullable<Json>,"phone_optional"?: string | null
+                  }
+                  Update: {
+                    "college_optional"?: string | null,"created_at"?: string,"full_name"?: string,"github_username"?: string | null,"grad_year_optional"?: number | null,"id"?: string,"links"?: NonNullable<Json>,"phone_optional"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "builders_id_fkey"
+      columns: ["id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"challenges": {
+                  Row: {
+                    "ai_version": string | null,"approved_at": string | null,"brief_md": string,"created_at": string,"deliverables_md": string,"id": string,"interview_focus": (string)[],"role_id": string,"rubric": NonNullable<Json>,"starter_notes_md": string,"status": Database["public"]['Enums']["challenge_status"],"time_limit_hours": number,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_version"?: string | null,"approved_at"?: string | null,"brief_md"?: string,"created_at"?: string,"deliverables_md"?: string,"id"?: string,"interview_focus"?: (string)[],"role_id": string,"rubric"?: NonNullable<Json>,"starter_notes_md"?: string,"status"?: Database["public"]['Enums']["challenge_status"],"time_limit_hours"?: number,"title": string
+                  }
+                  Update: {
+                    "ai_version"?: string | null,"approved_at"?: string | null,"brief_md"?: string,"created_at"?: string,"deliverables_md"?: string,"id"?: string,"interview_focus"?: (string)[],"role_id"?: string,"rubric"?: NonNullable<Json>,"starter_notes_md"?: string,"status"?: Database["public"]['Enums']["challenge_status"],"time_limit_hours"?: number,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "challenges_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: true
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"companies": {
+                  Row: {
+                    "about": string | null,"created_at": string,"id": string,"name": string,"owner_id": string,"size_band": string | null,"website": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about"?: string | null,"created_at"?: string,"id"?: string,"name": string,"owner_id": string,"size_band"?: string | null,"website"?: string | null
+                  }
+                  Update: {
+                    "about"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"size_band"?: string | null,"website"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "companies_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"interviews": {
+                  Row: {
+                    "ask_in_interview": string | null,"created_at": string,"ended_at": string | null,"id": string,"integrity": NonNullable<Json>,"mode": Database["public"]['Enums']["interview_mode"],"scores": Json | null,"started_at": string | null,"status": Database["public"]['Enums']["interview_status"],"submission_id": string,"summary": string | null,"transcript": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ask_in_interview"?: string | null,"created_at"?: string,"ended_at"?: string | null,"id"?: string,"integrity"?: NonNullable<Json>,"mode"?: Database["public"]['Enums']["interview_mode"],"scores"?: Json | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["interview_status"],"submission_id": string,"summary"?: string | null,"transcript"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "ask_in_interview"?: string | null,"created_at"?: string,"ended_at"?: string | null,"id"?: string,"integrity"?: NonNullable<Json>,"mode"?: Database["public"]['Enums']["interview_mode"],"scores"?: Json | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["interview_status"],"submission_id"?: string,"summary"?: string | null,"transcript"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interviews_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jobs": {
+                  Row: {
+                    "attempts": number,"created_at": string,"id": string,"last_error": string | null,"ref_id": string,"status": Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id": string,"status"?: Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id"?: string,"status"?: Database["public"]['Enums']["job_status"],"type"?: Database["public"]['Enums']["job_type"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"email": string,"full_name": string | null,"id": string,"role": Database["public"]['Enums']["user_role"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"full_name"?: string | null,"id": string,"role": Database["public"]['Enums']["user_role"]
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"full_name"?: string | null,"id"?: string,"role"?: Database["public"]['Enums']["user_role"]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"roles": {
+                  Row: {
+                    "company_id": string,"created_at": string,"deadline": string | null,"first_month_work": string | null,"id": string,"level": string | null,"location_type": string | null,"must_have_skills": (string)[],"nice_to_have": (string)[],"problem_statement": string | null,"stack": (string)[],"status": Database["public"]['Enums']["role_status"],"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title": string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "roles_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"screenings": {
+                  Row: {
+                    "code_scores": Json | null,"code_summary": string | null,"created_at": string,"id": string,"model": string | null,"probe_points": (string)[],"red_flags": (string)[],"resume_fit": Json | null,"strengths": (string)[],"submission_id": string,"weaknesses": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"resume_fit"?: Json | null,"strengths"?: (string)[],"submission_id": string,"weaknesses"?: (string)[]
+                  }
+                  Update: {
+                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"resume_fit"?: Json | null,"strengths"?: (string)[],"submission_id"?: string,"weaknesses"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "screenings_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: true
+      referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shortlists": {
+                  Row: {
+                    "funnel": NonNullable<Json>,"generated_at": string,"id": string,"published": boolean,"ranking": NonNullable<Json>,"report_md": string | null,"role_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"published"?: boolean,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id": string
+                  }
+                  Update: {
+                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"published"?: boolean,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shortlists_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: true
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"submissions": {
+                  Row: {
+                    "builder_id": string,"challenge_id": string,"consent_at": string,"created_at": string,"id": string,"notes": string | null,"repo_url": string,"resume_path": string | null,"status": Database["public"]['Enums']["submission_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "builder_id": string,"challenge_id": string,"consent_at": string,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url": string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
+                  }
+                  Update: {
+                    "builder_id"?: string,"challenge_id"?: string,"consent_at"?: string,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url"?: string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "submissions_builder_id_fkey"
+      columns: ["builder_id"]
+isOneToOne: false
+      referencedRelation: "builders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "submissions_challenge_id_fkey"
+      columns: ["challenge_id"]
+isOneToOne: false
+      referencedRelation: "challenges"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "approve_challenge":
+{ Args: { "p_challenge_id": string,"p_deadline"?: string }; Returns: {
+              "ai_version": string | null,
+"approved_at": string | null,
+"brief_md": string,
+"created_at": string,
+"deliverables_md": string,
+"id": string,
+"interview_focus": (string)[],
+"role_id": string,
+"rubric": NonNullable<Json>,
+"starter_notes_md": string,
+"status": Database["public"]['Enums']["challenge_status"],
+"time_limit_hours": number,
+"title": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "challenges"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"company_can_see_submission":
+{ Args: { "p_submission_id": string }; Returns: boolean
+                           },
+"create_profile":
+{ Args: { "p_full_name"?: string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: {
+              "created_at": string,
+"email": string,
+"full_name": string | null,
+"id": string,
+"role": Database["public"]['Enums']["user_role"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "profiles"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_admin_email":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
+"is_privileged":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"owns_company":
+{ Args: { "p_company_id": string }; Returns: boolean
+                           },
+"owns_role":
+{ Args: { "p_role_id": string }; Returns: boolean
+                           },
+"owns_submission":
+{ Args: { "p_submission_id": string }; Returns: boolean
+                           },
+"role_funnel":
+{ Args: { "p_role_id": string }; Returns: Json
+                           },
+"role_published":
+{ Args: { "p_role_id": string }; Returns: boolean
+                           },
+"submission_role_id":
+{ Args: { "p_submission_id": string }; Returns: string
+                           }
+          }
+          Enums: {
+            "challenge_status": "draft"|"approved","interview_mode": "voice"|"text","interview_status": "scheduled"|"in_progress"|"completed"|"abandoned","job_status": "queued"|"running"|"done"|"failed","job_type": "screen"|"score_interview"|"build_report","role_status": "draft"|"challenge_ready"|"live"|"screening"|"interviewing"|"shortlisted"|"closed","submission_status": "submitted"|"screening"|"screened"|"invited"|"interviewed"|"shortlisted"|"rejected"|"flagged","user_role": "company"|"builder"|"admin"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            "challenge_status": ["draft", "approved"],"interview_mode": ["voice", "text"],"interview_status": ["scheduled", "in_progress", "completed", "abandoned"],"job_status": ["queued", "running", "done", "failed"],"job_type": ["screen", "score_interview", "build_report"],"role_status": ["draft", "challenge_ready", "live", "screening", "interviewing", "shortlisted", "closed"],"submission_status": ["submitted", "screening", "screened", "invited", "interviewed", "shortlisted", "rejected", "flagged"],"user_role": ["company", "builder", "admin"]
+          }
+        }
+} as const
