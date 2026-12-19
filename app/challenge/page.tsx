@@ -434,7 +434,7 @@ function SubmitForm({
 
   const busy = phase !== 'idle';
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
+    <motion.div initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.22 }}>
       <Card className="flex flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-col gap-1">
           <Eyebrow>{existing ? 'Edit your submission' : 'Submit your work'}</Eyebrow>

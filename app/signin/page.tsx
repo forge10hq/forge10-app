@@ -13,12 +13,15 @@ import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 
 const RESEND_SECONDS = 60;
 
-function SignInInner() {
+function SignInWithParams() {
   const params = useSearchParams();
+  return <SignInInner as={params.get('as')} next={safeNext(params.get('next'))} />;
+}
+
+/** Rendered in the static HTML too (Suspense fallback with defaults), so the form paints before JavaScript loads. */
+function SignInInner({ as, next }: { as: string | null; next: string | null }) {
   const router = useRouter();
   const { session, profile, loading } = useAuth();
-  const as = params.get('as');
-  const next = safeNext(params.get('next'));
 
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
@@ -74,7 +77,7 @@ function SignInInner() {
             {!sentTo ? (
               <motion.form
                 key="form"
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
@@ -113,7 +116,7 @@ function SignInInner() {
             ) : (
               <motion.div
                 key="sent"
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
@@ -158,8 +161,8 @@ function SignInInner() {
 
 export default function SignInPage() {
   return (
-    <Suspense>
-      <SignInInner />
+    <Suspense fallback={<SignInInner as={null} next={null} />}>
+      <SignInWithParams />
     </Suspense>
   );
 }

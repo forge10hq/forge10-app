@@ -34,6 +34,8 @@ const RUBRIC_KEYS: { key: keyof Rubric; label: string }[] = [
   { key: 'tests_docs', label: 'Tests & docs' },
 ];
 const TIME_LIMITS = [24, 36, 48, 72];
+const TABS = ['challenge', 'pipeline', 'shortlist'];
+const initialTab = (t: string | null) => (t && TABS.includes(t) ? t : 'challenge');
 
 function asRubric(v: unknown): Rubric {
   const r = (v ?? {}) as Partial<Rubric>;
@@ -156,7 +158,7 @@ function RolePage() {
         )}
       </div>
 
-      <Tabs defaultValue="challenge">
+      <Tabs defaultValue={initialTab(params.get('tab'))}>
         <TabsList>
           <TabsTrigger value="challenge">Challenge</TabsTrigger>
           <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
@@ -362,7 +364,7 @@ function DraftEditor({
 
       {genError && <ErrorState title="Regeneration failed" body={`${genError} Your current draft is unchanged.`} />}
 
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <motion.div initial={{ y: 8 }} animate={{ y: 0 }} transition={{ duration: 0.22 }} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card className="flex flex-col gap-5 p-5 sm:p-6">
             <Field id="c-title" label="Challenge title">

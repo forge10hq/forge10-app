@@ -5,6 +5,7 @@ import { MotionProvider } from '@/components/forge/MotionProvider';
 import { PilotBanner } from '@/components/forge/PilotBanner';
 import { AppHeader } from '@/components/forge/AppHeader';
 import { Toaster } from '@/components/ui/toast';
+import { env } from '@/lib/env';
 import './globals.css';
 
 // Fonts exactly as on the website.
@@ -25,6 +26,7 @@ export const viewport: Viewport = { themeColor: '#F4EFE6', width: 'device-width'
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${bricolage.variable} ${jetbrains.variable} ${space.variable}`}>
+      <head>{env.supabaseUrl && <link rel="preconnect" href={env.supabaseUrl} crossOrigin="anonymous" />}</head>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"
