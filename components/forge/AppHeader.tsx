@@ -13,9 +13,9 @@ type NavLink = { href: string; label: string };
 function linksFor(role: string | undefined): NavLink[] {
   if (role === 'company') return [{ href: '/company', label: 'Roles' }, { href: '/company/new-role', label: 'New role' }];
   if (role === 'admin')
-    return [{ href: '/admin', label: 'Admin' }, { href: '/company', label: 'Company view' }, { href: '/company/new-role', label: 'New role' }];
-  if (role === 'builder') return [{ href: '/builder', label: 'My applications' }];
-  return [];
+    return [{ href: '/admin', label: 'Admin' }, { href: '/challenges', label: 'Challenges' }, { href: '/company', label: 'Company view' }];
+  if (role === 'builder') return [{ href: '/challenges', label: 'Challenges' }, { href: '/builder', label: 'My applications' }];
+  return [{ href: '/challenges', label: 'Challenges' }];
 }
 
 export function AppHeader() {

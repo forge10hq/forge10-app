@@ -682,7 +682,7 @@ function ApprovedChallenge({ challenge, role }: { challenge: Challenge; role: Ro
 }
 
 // ── Pipeline tab ─────────────────────────────────────────────────────────
-type Funnel = { submitted: number; screened: number; interviewed: number; shortlisted: number };
+type Funnel = { registered: number; submitted: number; screened: number; interviewed: number; shortlisted: number };
 
 function PipelineTab({ role }: { role: Role }) {
   const [funnel, setFunnel] = useState<{ status: 'loading' | 'error' | 'ready'; data?: Funnel }>({ status: 'loading' });
@@ -698,6 +698,7 @@ function PipelineTab({ role }: { role: Role }) {
 
   const currentIdx = ROLE_STEPS.indexOf(role.status);
   const tiles: { key: keyof Funnel; label: string }[] = [
+    { key: 'registered', label: 'Registered' },
     { key: 'submitted', label: 'Submitted' },
     { key: 'screened', label: 'Screened' },
     { key: 'interviewed', label: 'Interviewed' },
@@ -713,7 +714,7 @@ function PipelineTab({ role }: { role: Role }) {
         {funnel.status === 'error' ? (
           <ErrorState title="Could not load the funnel" onRetry={load} />
         ) : (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {tiles.map((t) => (
               <Card key={t.key} shadow={3} className="flex flex-col gap-1 p-4">
                 <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-muted">{t.label}</span>

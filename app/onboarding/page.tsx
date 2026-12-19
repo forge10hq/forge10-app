@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Briefcase, Hammer } from 'lucide-react';
 import { supabase, friendlyDbError } from '@/lib/supabase';
-import { useAuth, homeFor } from '@/lib/auth';
+import { useAuth, homeFor, safeNext } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,7 @@ function OnboardingInner() {
   const router = useRouter();
   const { loading, session, profile, refreshProfile } = useAuth();
   const initial = params.get('as');
+  const next = safeNext(params.get('next'));
   const [choice, setChoice] = useState<Choice | null>(initial === 'company' || initial === 'builder' ? initial : null);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -31,8 +32,8 @@ function OnboardingInner() {
   useEffect(() => {
     if (loading) return;
     if (!session) router.replace('/signin?next=/onboarding');
-    else if (profile) router.replace(homeFor(profile));
-  }, [loading, session, profile, router]);
+    else if (profile && !saving) router.replace(homeFor(profile));
+  }, [loading, session, profile, router, saving]);
 
   async function save() {
     if (!choice) {
@@ -49,6 +50,7 @@ function OnboardingInner() {
     }
     const p = await refreshProfile();
     if (p?.role === 'company') router.replace('/company/onboarding');
+    else if (p?.role === 'builder') router.replace(next ? `/builder/onboarding?next=${encodeURIComponent(next)}` : '/builder/onboarding');
     else router.replace(homeFor(p));
   }
 

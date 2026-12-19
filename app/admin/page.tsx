@@ -40,7 +40,7 @@ function Admin() {
       <div className="flex flex-col gap-2">
         <Eyebrow>Forge10 admin</Eyebrow>
         <PageTitle>All roles</PageTitle>
-        <p className="m-0 text-[15px] text-muted">Screening, invites, overrides and publishing arrive in Weeks 2–4.</p>
+        <p className="m-0 text-[15px] text-muted">Open Screening on a live role to run the AI screeners. Invites and publishing arrive in Weeks 3–4.</p>
       </div>
 
       {state.roles.length === 0 ? (
@@ -53,6 +53,7 @@ function Admin() {
               <TableHead>Company</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
+              <TableHead className="text-right">Screening</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -68,6 +69,15 @@ function Admin() {
                   <RoleStatusChip status={r.status} />
                 </TableCell>
                 <TableCell className="font-mono text-[13px]">{formatDate(r.created_at)}</TableCell>
+                <TableCell className="text-right">
+                  {['live', 'screening', 'interviewing', 'shortlisted', 'closed'].includes(r.status) ? (
+                    <Link href={`/admin/screening?role=${r.id}`} className="font-bold underline">
+                      Screening
+                    </Link>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

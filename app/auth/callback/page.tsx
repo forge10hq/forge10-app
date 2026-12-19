@@ -37,7 +37,12 @@ function CallbackInner() {
       const { data: profile } = await sb.from('profiles').select('*').eq('id', data.session.user.id).maybeSingle();
       const next = safeNext(params.get('next'));
       const as = params.get('as');
-      if (!profile) router.replace(as ? `/onboarding?as=${as}` : '/onboarding');
+      if (!profile) {
+        const q = new URLSearchParams();
+        if (as) q.set('as', as);
+        if (next) q.set('next', next);
+        router.replace(`/onboarding${q.size ? `?${q}` : ''}`);
+      }
       else router.replace(next ?? homeFor(profile));
       return true;
     }
