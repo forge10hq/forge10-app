@@ -94,3 +94,14 @@ export function builderStatus(status: Enums<'submission_status'> | 'registered')
 }
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+
+export type OpenInterview = { id: string; status: 'scheduled' | 'in_progress' };
+
+/** The interview invite a builder can act on for a challenge: scheduled and not expired, or running. */
+export function openInterview(rows: unknown, challengeId: string): OpenInterview | null {
+  const list = (rows ?? []) as Array<{ id: string; challenge_id: string; status: string; expires_at: string | null }>;
+  const r = list.find(
+    (i) => i.challenge_id === challengeId && (i.status === 'in_progress' || (i.status === 'scheduled' && (!i.expires_at || new Date(i.expires_at) > new Date()))),
+  );
+  return r ? { id: r.id, status: r.status as OpenInterview['status'] } : null;
+}

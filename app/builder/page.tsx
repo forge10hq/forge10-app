@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 import { ArrowRight, Pencil } from 'lucide-react';
 import { supabase, type Enums } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { builderStatus, useBuilder } from '@/lib/builder';
+import { builderStatus, openInterview, useBuilder, type OpenInterview } from '@/lib/builder';
 import { formatDate } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,8 @@ type App = {
   deadline: string | null;
   status: Enums<'submission_status'> | 'registered';
   at: string;
+  /** an interview the builder can start or continue */
+  interview: OpenInterview | null;
 };
 
 function Applications() {
@@ -34,9 +36,10 @@ function Applications() {
     if (!uid) return;
     setApps({ status: 'loading', data: [] });
     const sb = supabase();
-    const [regs, subs] = await Promise.all([
+    const [regs, subs, ivs] = await Promise.all([
       sb.from('registrations').select('challenge_id, created_at').eq('builder_id', uid),
       sb.from('submissions').select('challenge_id, status, created_at').eq('builder_id', uid),
+      sb.rpc('my_interviews'),
     ]);
     if (regs.error || subs.error) return setApps({ status: 'error', data: [] });
     const ids = [...new Set([...(regs.data ?? []), ...(subs.data ?? [])].map((r) => r.challenge_id))];
@@ -52,6 +55,7 @@ function Applications() {
         deadline: d?.deadline ?? null,
         status: sub?.status ?? 'registered',
         at: sub?.created_at ?? reg?.created_at ?? '',
+        interview: openInterview(ivs.data, id),
       };
     });
     list.sort((a, b) => b.at.localeCompare(a.at));
@@ -101,7 +105,7 @@ function Applications() {
             const st = builderStatus(a.status);
             return (
               <motion.li key={a.challengeId} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i * 0.05, 0.2) }}>
-                <Link href={`/challenge?id=${a.challengeId}`} className="lift flex flex-col gap-3 rounded-card border-2 border-ink bg-card p-5 no-underline [--sh:4px]">
+                <Link href={a.interview ? `/interview?id=${a.interview.id}` : `/challenge?id=${a.challengeId}`} className="lift flex flex-col gap-3 rounded-card border-2 border-ink bg-card p-5 no-underline [--sh:4px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-ember-ink">{a.company}</span>
                     <Badge tone={st.tone}>{st.label}</Badge>
@@ -110,8 +114,9 @@ function Applications() {
                   <p className="m-0 text-[15px] leading-[1.5] text-body">{st.body}</p>
                   <div className="flex items-center justify-between gap-3 border-t-2 border-hairline pt-3 text-[14px]">
                     <span className="text-muted">{a.deadline ? `Closes ${formatDate(a.deadline)}` : ''}</span>
-                    <span className="inline-flex items-center gap-1 font-bold">
-                      Open <ArrowRight className="size-4" aria-hidden="true" />
+                    <span className={a.interview ? 'inline-flex items-center gap-1 rounded-card border-2 border-ink bg-ember px-3 py-1.5 font-bold' : 'inline-flex items-center gap-1 font-bold'}>
+                      {a.interview ? (a.interview.status === 'in_progress' ? 'Continue interview' : 'Start your interview') : 'Open'}{' '}
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     </span>
                   </div>
                 </Link>

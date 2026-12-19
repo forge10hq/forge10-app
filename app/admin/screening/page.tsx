@@ -2,9 +2,9 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, ExternalLink, FileText, Play, RotateCw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, FileText, Play, RotateCw, Send } from 'lucide-react';
 import { supabase, friendlyDbError, type Enums, type Tables } from '@/lib/supabase';
-import { preInterviewScore } from '@/lib/scoring';
+import { overallScore, preInterviewScore } from '@/lib/scoring';
 import { formatDate, uuidParam } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { toast } from '@/components/ui/toast';
 import { RequireRole } from '@/components/forge/RequireRole';
 import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
+import { InterviewReport, INTERVIEW_TONE, type InterviewSummary } from '@/components/forge/InterviewReport';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/forge/states';
 
 const FIELDS = [
@@ -25,8 +27,10 @@ const FIELDS = [
   { key: 'problem_solving', label: 'Problem solving' },
   { key: 'tests_docs', label: 'Tests & docs' },
 ] as const;
-type FieldKey = (typeof FIELDS)[number]['key'];
+type CodeKey = (typeof FIELDS)[number]['key'];
+type FieldKey = CodeKey | 'interview';
 type Scores = Partial<Record<FieldKey, number>>;
+const OVERRIDE_FIELDS: { key: FieldKey; label: string }[] = [...FIELDS, { key: 'interview', label: 'Interview' }];
 
 type ResumeFit = { skills_found: string[]; relevant_projects: string[]; fit_notes: string; flags: string[] };
 type Manifest = {
@@ -57,6 +61,8 @@ type Row = {
   effective: Scores;
   overridden: Set<FieldKey>;
   sortScore: number | null;
+  overall: number | null;
+  interview: InterviewSummary | null;
   jobError: string | null;
 };
 type Progress = {
@@ -80,7 +86,7 @@ function effectiveScores(base: Scores | null, overrides: Override[]): { scores: 
   // overrides arrive newest first: the first one per field wins
   for (const o of overrides) {
     const f = o.field as FieldKey;
-    if (!FIELDS.some((x) => x.key === f) || overridden.has(f)) continue;
+    if (!OVERRIDE_FIELDS.some((x) => x.key === f) || overridden.has(f)) continue;
     scores[f] = o.new_value;
     overridden.add(f);
   }
@@ -127,19 +133,23 @@ function ScreeningInner() {
         .order('created_at');
       if (error) return setRows({ status: 'error', data: [] });
       const ids = (subs ?? []).map((s) => s.id);
-      const [sc, ov, jobs] = ids.length
+      const [sc, ov, jobs, iv] = ids.length
         ? await Promise.all([
             sb.from('screenings').select('*').in('submission_id', ids),
             sb.from('score_overrides').select('*').in('submission_id', ids).order('created_at', { ascending: false }),
             sb.from('jobs').select('ref_id, status, last_error, created_at').eq('type', 'screen').in('ref_id', ids).order('created_at', { ascending: false }),
+            sb.rpc('role_interviews', { p_role_id: roleId }),
           ])
-        : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
-      if (sc.error || ov.error || jobs.error) return setRows({ status: 'error', data: [] });
+        : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+      if (sc.error || ov.error || jobs.error || iv.error) return setRows({ status: 'error', data: [] });
 
       const list: Row[] = (subs ?? []).map((s) => {
         const screening = ((sc.data ?? []) as unknown as Screening[]).find((x) => x.submission_id === s.id) ?? null;
         const overrides = (ov.data ?? []).filter((o) => o.submission_id === s.id);
-        const { scores, overridden } = effectiveScores(screening?.code_scores ?? null, overrides);
+        const interview = ((iv.data ?? []) as unknown as InterviewSummary[]).find((x) => x.submission_id === s.id) ?? null;
+        const base: Scores = { ...(screening?.code_scores ?? {}) };
+        if (interview?.status === 'completed' && interview.scores) base.interview = interview.scores.interview;
+        const { scores, overridden } = effectiveScores(base, overrides);
         const complete = FIELDS.every((f) => typeof scores[f.key] === 'number');
         const job = (jobs.data ?? []).find((j) => j.ref_id === s.id);
         const b = s.builders as { full_name: string; github_username: string } | null;
@@ -156,6 +166,8 @@ function ScreeningInner() {
           effective: scores,
           overridden,
           sortScore: complete ? preInterviewScore(scores as Required<Scores>) : null,
+          overall: complete && typeof scores.interview === 'number' ? overallScore(scores as Required<Scores>) : null,
+          interview,
           jobError: job?.status === 'failed' ? job.last_error : null,
         };
       });
@@ -211,6 +223,21 @@ function ScreeningInner() {
   }
 
   const pending = useMemo(() => rows.data.filter((r) => r.status === 'submitted').length, [rows.data]);
+  const invitable = useMemo(() => rows.data.filter((r) => r.status === 'screened').length, [rows.data]);
+  const [topN, setTopN] = useState('5');
+  const [inviting, setInviting] = useState(false);
+
+  async function inviteTop() {
+    if (!roleId) return;
+    const n = Number(topN);
+    if (!Number.isInteger(n) || n < 1 || n > 50) return toast.error('Choose a number from 1 to 50.');
+    setInviting(true);
+    const { data, error } = await supabase().rpc('invite_top', { p_role_id: roleId, p_n: n });
+    setInviting(false);
+    if (error) return toast.error(friendlyDbError(error));
+    toast.success(data ? `Invited ${data} builder${data === 1 ? '' : 's'}. Their questions are being prepared.` : 'No screened, unflagged submissions left to invite.');
+    await loadRows(true);
+  }
   const openRow = rows.data.find((r) => r.id === openId) ?? null;
 
   if (role.status === 'loading') return <PageSkeleton cards={2} />;
@@ -231,10 +258,30 @@ function ScreeningInner() {
           <Eyebrow>Screening · {role.data.company}</Eyebrow>
           <PageTitle>{role.data.title}</PageTitle>
         </div>
-        <Button variant="ember" size="lg" onClick={runScreening} disabled={running || active || pending === 0}>
-          <Play aria-hidden="true" /> {running ? 'Queuing…' : pending > 0 ? `Run screening (${pending})` : 'Run screening'}
-        </Button>
+        <div className="flex flex-wrap items-end gap-3">
+          {invitable > 0 && (
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void inviteTop();
+              }}
+            >
+              <label className="flex flex-col gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.04em]">
+                Top
+                <Input className="w-16" inputMode="numeric" value={topN} onChange={(e) => setTopN(e.target.value.replace(/[^\d]/g, '').slice(0, 2))} aria-label="How many to invite" />
+              </label>
+              <Button type="submit" variant="secondary" size="lg" disabled={inviting}>
+                <Send aria-hidden="true" /> {inviting ? 'Inviting…' : 'Invite to interview'}
+              </Button>
+            </form>
+          )}
+          <Button variant="ember" size="lg" onClick={runScreening} disabled={running || active || pending === 0}>
+            <Play aria-hidden="true" /> {running ? 'Queuing…' : pending > 0 ? `Run screening (${pending})` : 'Run screening'}
+          </Button>
+        </div>
       </div>
+      {invitable > 0 && <p className="-mt-5 m-0 text-[13px] text-muted">Invite to interview takes the top screened submissions by code score (flagged ones only one at a time, from their detail).</p>}
 
       {p && p.total > 0 && (
         <Card shadow={4} className="flex flex-col gap-3 p-5" aria-live="polite">
@@ -277,6 +324,8 @@ function ScreeningInner() {
                     </TableHead>
                   ))}
                   <TableHead className="text-right">Code score</TableHead>
+                  <TableHead>Interview</TableHead>
+                  <TableHead className="text-right">Overall</TableHead>
                   <TableHead className="text-right">Flags</TableHead>
                 </TableRow>
               </TableHeader>
@@ -299,6 +348,10 @@ function ScreeningInner() {
                       </TableCell>
                     ))}
                     <TableCell className="text-right font-mono text-[15px] font-bold tabular-nums">{r.sortScore ?? '—'}</TableCell>
+                    <TableCell>
+                      <InterviewCell row={r} />
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-[15px] font-bold tabular-nums">{r.overall ?? '—'}</TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {r.screening?.red_flags.length ? <Badge tone="bad">{r.screening.red_flags.length}</Badge> : <span className="text-muted">0</span>}
                     </TableCell>
@@ -306,7 +359,7 @@ function ScreeningInner() {
                 ))}
               </TableBody>
             </Table>
-            <p className="mt-2 text-[13px] text-muted">Code score = code quality 30 · problem solving 30 · tests & docs 15, scaled to 100. Used for sorting only; the overall score needs the interview.</p>
+            <p className="mt-2 text-[13px] text-muted">Code score = code quality 30 · problem solving 30 · tests & docs 15, scaled to 100. Used for sorting only. Overall = the same parts plus the interview at 25%.</p>
           </div>
 
           {/* Phone cards */}
@@ -324,6 +377,8 @@ function ScreeningInner() {
                   <div className="flex flex-wrap gap-2">
                     <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
                     {!!r.screening?.red_flags.length && <Badge tone="bad">{r.screening.red_flags.length} flags</Badge>}
+                    <InterviewCell row={r} />
+                    {r.overall !== null && <Badge tone="ink">Overall {r.overall}</Badge>}
                   </div>
                   {r.screening?.code_scores && (
                     <div className="flex w-full flex-col gap-2">
@@ -353,6 +408,18 @@ function ScreeningInner() {
         )}
       </Dialog>
     </div>
+  );
+}
+
+function InterviewCell({ row }: { row: Row }) {
+  const i = row.interview;
+  if (!i) return <span className="text-[13px] text-muted">—</span>;
+  const score = row.effective.interview;
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Badge tone={INTERVIEW_TONE[i.status]}>{i.status === 'scheduled' ? (i.ready ? 'invited' : 'preparing') : i.status.replace('_', ' ')}</Badge>
+      {typeof score === 'number' && <span className="font-mono text-[15px] font-bold tabular-nums">{score}</span>}
+    </span>
   );
 }
 
@@ -456,6 +523,12 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
         </Button>
       </div>
 
+      <Tabs defaultValue={row.interview ? 'interview' : 'code'} className="flex flex-col gap-4">
+        <TabsList>
+          <TabsTrigger value="code">Code</TabsTrigger>
+          <TabsTrigger value="interview">Interview{row.interview ? ` · ${row.interview.status.replace('_', ' ')}` : ''}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="code" className="flex flex-col gap-5">
       {row.jobError && (
         <p className="m-0 rounded-btn border-2 border-ink bg-bad/40 p-3 text-[14px]">
           Last attempt failed: {row.jobError}
@@ -548,7 +621,7 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {FIELDS.map((f) => (
+                      {OVERRIDE_FIELDS.filter((f) => f.key !== 'interview' || typeof row.effective.interview === 'number').map((f) => (
                         <SelectItem key={f.key} value={f.key}>
                           {f.label} (now {row.effective[f.key] ?? '—'})
                         </SelectItem>
@@ -589,7 +662,7 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
                 {row.overrides.map((o) => (
                   <li key={o.id} className="rounded-btn border-2 border-hairline p-3">
                     <span className="font-mono text-[12px] font-bold">
-                      {FIELDS.find((f) => f.key === o.field)?.label ?? o.field}: {o.old_value ?? '—'} → {o.new_value}
+                      {OVERRIDE_FIELDS.find((f) => f.key === o.field)?.label ?? o.field}: {o.old_value ?? '—'} → {o.new_value}
                     </span>
                     <span className="ml-2 font-mono text-[11px] text-muted">{new Date(o.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                     <p className="m-0 mt-1">{o.reason}</p>
@@ -600,6 +673,17 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
           </section>
         </div>
       )}
+        </TabsContent>
+        <TabsContent value="interview">
+          <InterviewReport
+            submissionId={row.id}
+            submissionStatus={row.status}
+            summary={row.interview}
+            effectiveInterview={row.effective.interview}
+            onChanged={onChanged}
+          />
+        </TabsContent>
+      </Tabs>
     </DialogContent>
   );
 }
