@@ -118,6 +118,12 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // +91 98765 43210, 098765-43210, (022) 2345 6789 … : 10+ digits with common separators
 const PHONE_RE = /(?<!\d)(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?)?\d{3,5}[\s-]?\d{4,5}(?!\d)/g;
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s)>\]]+|\b(?:linkedin\.com|github\.com|gitlab\.com|twitter\.com|x\.com|instagram\.com|leetcode\.com|medium\.com)\/[^\s)>\]]+/gi;
+/**
+ * Bare domains in resume text ("rohandas.dev", "name.github.io", or the tail of a URL that PDF
+ * extraction wrapped onto the next line). Lowercase only, and a fixed list of endings, so skills
+ * like Node.js, ASP.NET, B.Tech and socket.io are left alone.
+ */
+const BARE_DOMAIN_RE = /(?<![\w@.-])(?!socket\.io\b)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.(?:com|in|co|io|dev|app|me|ai|org|net|xyz|site|page|online|blog)(?![\w-])(?:\/[^\s)>\]]*)?/g;
 const PLACES_RE = new RegExp(
   `(?<![\\p{L}])(?:${[...INDIAN_PLACES].sort((a, b) => b.length - a.length).map((p) => escapeRe(p).replace(/\s+/g, '\\s+')).join('|')})(?![\\p{L}])`,
   'giu',
@@ -126,9 +132,11 @@ const PLACES_RE = new RegExp(
 /** RESUME TEXT: identity + all emails, phones, URLs and Indian places. */
 export function redactResume(text: string, id: Identity): Redacted {
   const counter = { n: 0 };
-  let out = identityPass(text, id, counter, { caseSensitiveNames: false });
-  out = replaceAll(out, EMAIL_RE, counter);
+  // Links first: a name inside a link ("qureshi-demo.dev") must not break the link pattern.
+  let out = replaceAll(text, EMAIL_RE, counter);
   out = replaceAll(out, URL_RE, counter);
+  out = replaceAll(out, BARE_DOMAIN_RE, counter);
+  out = identityPass(out, id, counter, { caseSensitiveNames: false });
   out = out.replace(PHONE_RE, (m) => {
     if (m.replace(/\D/g, '').length < 10) return m; // years, scores, short numbers stay
     counter.n++;

@@ -64,6 +64,13 @@ describe('repo files vs resume text', () => {
     expect(leaksIdentity('// thanks sneha', sneha, { caseSensitiveNames: true })).toBe('sneha');
   });
 
+  it('RESUME TEXT: bare domains and wrapped URL tails go, tech names stay', () => {
+    const r = redactResume('Site: https://rohan-das-\ndemo.example.dev · rohandas.dev · me.github.io/x\nSkills: Node.js, Next.js, ASP.NET, socket.io, B.Tech, Vue.js', {});
+    expect(r.text).toBe('Site: [redacted]\n[redacted] · [redacted] · [redacted]\nSkills: Node.js, Next.js, ASP.NET, socket.io, B.Tech, Vue.js');
+    // a name inside a wrapped link must not break the link pattern
+    expect(redactResume('https://farah-\nqureshi-demo.example.dev', { fullName: 'Farah Qureshi' }).text).toBe('[redacted]\n[redacted]');
+  });
+
   it('the same URL and city survive in code but not in a resume', () => {
     const line = 'Deployed to https://slots.example.app for kitchens in Pune';
     expect(redactIdentity(line, id).text).toBe(line);
