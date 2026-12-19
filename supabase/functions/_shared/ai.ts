@@ -31,11 +31,22 @@ export type GenerateOptions = {
   refId?: string;
   /** Lower for judging (screeners), higher for writing (challenge generator). Default 0.7. */
   temperature?: number;
+  /** Picks the model: GEMINI_MODEL_CODE / GEMINI_MODEL_RESUME, falling back to GEMINI_TEXT_MODEL. */
+  brain?: Brain;
 };
 
-function config() {
+/** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
+export type Brain = 'challenge' | 'code' | 'resume';
+const BRAIN_MODEL_ENV: Record<Brain, string | null> = { challenge: null, code: 'GEMINI_MODEL_CODE', resume: 'GEMINI_MODEL_RESUME' };
+
+export function modelFor(brain: Brain | undefined): string | undefined {
+  const name = brain ? BRAIN_MODEL_ENV[brain] : null;
+  return (name && Deno.env.get(name)?.trim()) || Deno.env.get('GEMINI_TEXT_MODEL')?.trim() || undefined;
+}
+
+function config(brain?: Brain) {
   const key = Deno.env.get('GEMINI_API_KEY');
-  const model = Deno.env.get('GEMINI_TEXT_MODEL');
+  const model = modelFor(brain);
   const thinkingLevel = Deno.env.get('GEMINI_THINKING_LEVEL')?.trim() || null;
   if (!key || !model) throw new AiError('not_configured', 'AI is not configured yet. Ask the Forge10 team.');
   return { key, model, thinkingLevel };
@@ -127,7 +138,7 @@ export async function generateJSON<T>(
   schema: z.ZodType<T>,
   opts: GenerateOptions,
 ): Promise<{ data: T; model: string; version: string }> {
-  const { key, model, thinkingLevel } = config();
+  const { key, model, thinkingLevel } = config(opts.brain);
   const system = await loadPrompt(promptName);
   const version = system.match(/prompt version: ([\w@.-]+)/)?.[1] ?? promptName;
   const responseJsonSchema = toGeminiSchema(schema);

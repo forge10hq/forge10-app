@@ -31,6 +31,8 @@ GEMINI_API_KEY=<from Google AI Studio>
 GEMINI_TEXT_MODEL=gemini-3.8-flash
 GEMINI_LIVE_MODEL=
 GEMINI_THINKING_LEVEL=low            # optional; faster screening. Empty = model default
+GEMINI_MODEL_CODE=                   # optional per-brain model; empty = GEMINI_TEXT_MODEL
+GEMINI_MODEL_RESUME=                 # optional per-brain model; empty = GEMINI_TEXT_MODEL
 GITHUB_TOKEN=                        # fine-grained, "Public repositories (read-only)"
 AI_TIER=free
 ADMIN_EMAILS=forge10hq@gmail.com
@@ -52,8 +54,9 @@ docker exec -i supabase_db_forge10-app psql -U postgres -d postgres \
 
 With the edge-runtime container working, use `worker_url='http://kong:8000/functions/v1/worker'` instead.
 
-**Free-tier limit:** `gemini-3.8-flash` allows **20 requests per day** per project on the free tier, and a
-submission needs 2 (code + resume). When the limit is hit the queue waits and retries every 15 minutes
+**Free-tier limit:** daily quotas are per project *and per model* (e.g. `gemini-3.8-flash`: 20 requests/day),
+and a submission needs 2 (code + resume). If one model's quota is used up, point `GEMINI_MODEL_CODE` /
+`GEMINI_MODEL_RESUME` at another model; each screening records which model produced which part. When the limit is hit the queue waits and retries every 15 minutes
 without spending retry attempts; the admin page says so.
 
 Then:

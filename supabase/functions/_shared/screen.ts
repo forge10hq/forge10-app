@@ -135,7 +135,7 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
   if (reuse && prev) {
     const sc = prev.code_scores as { code_quality: number; problem_solving: number; tests_docs: number };
     code = { ...sc, summary: prev.code_summary ?? '', strengths: prev.strengths, weaknesses: prev.weaknesses, probe_points: prev.probe_points, red_flags: prev.red_flags };
-    model = prev.model;
+    model = prev.model?.replace(/^code: /, '').split(' · ')[0] ?? null;
     manifest = prevManifest;
   } else {
     let snap: RepoSnapshot | null = null;
@@ -156,7 +156,7 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
       const prompt = codePrompt(l, snap, l.identity);
       const leak = leaksIdentity(prompt.text, l.identity, { caseSensitiveNames: true });
       if (leak) throw new ScreenError('Redaction check failed: identity found in the code prompt. Nothing was sent.', false);
-      const out = await generateJSON('code-screen', prompt.text, CodeOutput, { logClient: admin, refId: submissionId, temperature: 0.2 });
+      const out = await generateJSON('code-screen', prompt.text, CodeOutput, { logClient: admin, refId: submissionId, temperature: 0.2, brain: 'code' });
       code = out.data;
       model = out.model;
       manifest = {
@@ -194,6 +194,7 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
 
   // ── Resume ──
   let resumeFit: ResumeOutput | null = null;
+  let resumeModel: string | null = null;
   let resumeRedactions = 0;
   if (l.submission.resume_path) {
     const { data: blob, error } = await admin.storage.from('resumes').download(l.submission.resume_path);
@@ -217,10 +218,10 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
           'resume-screen',
           { role: { level: l.role.level, must_have_skills: l.role.must_have_skills, nice_to_have: l.role.nice_to_have, stack: l.role.stack }, resume_text: red.text },
           ResumeOutput,
-          { logClient: admin, refId: submissionId, temperature: 0.2 },
+          { logClient: admin, refId: submissionId, temperature: 0.2, brain: 'resume' },
         );
         resumeFit = out.data;
-        model ??= out.model;
+        resumeModel = out.model;
       }
     }
   }
@@ -236,7 +237,8 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
       weaknesses: code?.weaknesses ?? [],
       probe_points: code?.probe_points ?? [],
       red_flags: redFlags,
-      model,
+      // which model produced which part, e.g. "code: gemini-3.5-flash-lite · resume: gemini-3.5-flash-lite"
+      model: [model && `code: ${model}`, resumeModel && `resume: ${resumeModel}`].filter(Boolean).join(' · ') || null,
       repo_manifest: manifest,
       resume_redactions: resumeRedactions,
       updated_at: new Date().toISOString(),

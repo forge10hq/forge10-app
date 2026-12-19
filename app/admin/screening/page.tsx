@@ -506,6 +506,8 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
             </section>
           )}
 
+          {s.model && <p className="m-0 font-mono text-[11px] text-muted">Model: {s.model}</p>}
+
           {m && (
             <details className="rounded-btn border-2 border-hairline p-3">
               <summary className="cursor-pointer font-mono text-[12px] font-bold uppercase tracking-[0.04em]">
