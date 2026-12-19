@@ -416,7 +416,7 @@ isOneToOne: false
                            },
 "my_interviews":
 { Args: Record<PropertyKey, never>; Returns: {
-              "challenge_id": string,"challenge_title": string,"company_name": string,"ended_at": string,"expires_at": string,"files": (string)[],"id": string,"mode": Database["public"]['Enums']["interview_mode"],"planned_questions": number,"question_number": number,"ready": boolean,"repo_sha": string,"repo_url": string,"started_at": string,"status": Database["public"]['Enums']["interview_status"],"submission_id": string
+              "challenge_id": string,"challenge_title": string,"company_name": string,"ended_at": string,"expires_at": string,"files": (string)[],"id": string,"mode": Database["public"]['Enums']["interview_mode"],"planned_questions": number,"question_number": number,"ready": boolean,"repo_sha": string,"repo_url": string,"started_at": string,"status": Database["public"]['Enums']["interview_status"],"submission_id": string,"turn_seq": number
             }[]
                            },
 "override_score":

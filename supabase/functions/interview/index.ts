@@ -139,7 +139,7 @@ async function mintToken(
   }
 
   let system = `${await promptFile('interviewer-voice')}\n\n${context}`;
-  if (row.token_mints > 0 && !resumeHandle) {
+  if (row.transcript.length > 0 && !resumeHandle) {
     const q = Math.max(1, row.question_number);
     system +=
       `\n\n## Reconnected\nThe connection dropped and has been restored. Do not greet again. Say "Welcome back" and continue with main question ${q} (call mark_question with ${q}).`;

@@ -2,7 +2,7 @@
 -- Run against the seeded DB; everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 
 -- fixtures: a test admin and two builders with screened submissions on the seeded role (a001 / c4a01)
 insert into public.admin_emails (email) values ('test-admin@example.com');
@@ -103,6 +103,7 @@ select is(public.append_interview_events((select id from ids where name = 'main'
   {"seq":2,"role":"candidate","text":"EDITED answer"},
   {"seq":3,"role":"candidate","text":"And I tested it.","q":1}
 ]'::jsonb), 3, 'a retry cannot rewrite earlier turns');
+select is((select turn_seq from public.my_interviews()), 3, 'a reloaded room continues numbering from the stored turn');
 select pg_temp.as_postgres();
 select is((select jsonb_array_length(transcript) from public.interviews where id = (select id from ids where name = 'main')), 3, 'three turns stored');
 select is((select transcript -> 1 ->> 'text' from public.interviews where id = (select id from ids where name = 'main')), 'Two offices book at once.', 'the original answer is kept');

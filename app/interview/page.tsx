@@ -36,6 +36,8 @@ type Info = {
   repo_sha: string | null;
   question_number: number;
   planned_questions: number;
+  /** last stored transcript turn: a reloaded room continues from here */
+  turn_seq: number;
 };
 type Question = { number: number; total: number; question: string; file: string; start_line: number; end_line: number };
 type ShownTurn = { key: string; role: 'interviewer' | 'candidate'; text: string; live?: boolean };
@@ -562,8 +564,11 @@ function VoiceEngine({
     let session: LiveSession | null = null;
     let mic: MicHandle | null = null;
     const player = new Player();
-    const tb = new TranscriptBuilder(0);
-    let saved = 0;
+    // Continue numbering after a reload: the server skips turns it already has.
+    const tb = new TranscriptBuilder(info.turn_seq ?? 0);
+    let saved = info.turn_seq ?? 0;
+    let ready = false;
+    const bootAt = Date.now();
     let handle: string | undefined;
     let ending = false;
     let lastVoiceAt = Date.now();
@@ -629,6 +634,8 @@ function VoiceEngine({
       if (disposed) return;
       session = new LiveSession({
         onReady: () => {
+          ready = true;
+          console.info(`[interview] voice ready in ${Date.now() - bootAt} ms`);
           setPhase('speaking');
           if (!resume && tb.turns.length === 0 && info.question_number === 0) session?.sendNote('[APP] The candidate has joined. Start the interview with your greeting.');
         },
@@ -679,6 +686,8 @@ function VoiceEngine({
     }
 
     let reconnecting = false;
+    let bootTries = 0;
+    let lastBootTry = bootAt;
     async function reconnect() {
       if (reconnecting || ending) return;
       reconnecting = true;
@@ -724,6 +733,17 @@ function VoiceEngine({
     }, 30);
 
     const tick = setInterval(() => {
+      // Watchdog: no session after 15 s → retry once, then offer text mode.
+      if (!ready && !ending && !reconnecting && Date.now() - bootAt > 15_000 && Date.now() - lastBootTry > 15_000) {
+        lastBootTry = Date.now();
+        if (bootTries++ === 0) {
+          setProblem('The voice connection is slow. Retrying…');
+          void reconnect();
+        } else {
+          setPhase('error');
+          setProblem('We could not connect the voice interview. You can continue in text mode.');
+        }
+      }
       if (ending || !session?.open) return;
       const e = elapsed();
       // time notes for the interviewer
