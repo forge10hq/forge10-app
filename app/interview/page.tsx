@@ -301,11 +301,11 @@ function Room({ info, initial, onDone }: { info: Info; initial: { mode: 'voice' 
         </Container>
       </div>
 
-      <Container className="grid flex-1 gap-4 py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.95fr)] lg:gap-5">
-        <div className="order-2 lg:order-1">
+      <Container className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-4 py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.95fr)] lg:gap-5">
+        <div className="order-2 min-w-0 lg:order-1">
           <CodePanel repoUrl={info.repo_url} sha={info.repo_sha} question={question} />
         </div>
-        <div className="order-1 flex flex-col gap-4 lg:order-2">
+        <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-2">
           <QuestionCard question={question} phase={phase} level={level} mode={mode} />
           {problem && (
             <div role="alert" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-warn p-4">
@@ -330,7 +330,7 @@ function Room({ info, initial, onDone }: { info: Info; initial: { mode: 'voice' 
             </div>
           )}
         </div>
-        <div className="order-3">
+        <div className="order-3 min-w-0">
           {mode === 'voice' ? (
             <VoiceEngine
               key="voice"
@@ -698,7 +698,8 @@ function VoiceEngine({
       }
     }
 
-    (async () => {
+    // Deferred a tick so React's dev double-mount does not mint a second (wasted) Live token.
+    const boot = setTimeout(async () => {
       try {
         await player.unlock();
         mic = await startMic(
@@ -720,7 +721,7 @@ function VoiceEngine({
         setPhase('error');
         setProblem(e instanceof DOMException ? 'We could not use your microphone. You can continue in text mode.' : `${(e as Error).message} You can continue in text mode.`);
       }
-    })();
+    }, 30);
 
     const tick = setInterval(() => {
       if (ending || !session?.open) return;
@@ -749,6 +750,7 @@ function VoiceEngine({
 
     return () => {
       disposed = true;
+      clearTimeout(boot);
       clearInterval(tick);
       clearInterval(autosave);
       if (!ending) {
@@ -804,8 +806,9 @@ function TextEngine({ info, startedAt, integrityRef, setQuestion, setPhase, setP
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- greet (or resume) on mount
-    void turn({ event: 'start' });
+    // Deferred a tick: React's dev double-mount cancels the first one before it sends anything.
+    const t = setTimeout(() => void turn({ event: 'start' }), 30);
+    return () => clearTimeout(t);
   }, [turn]);
 
   useEffect(() => {
