@@ -149,14 +149,22 @@ is ever printed or committed.
 
 ### Before the first real pilot
 
-- [ ] Remove the fictional data from hosted: the seed ("TiffinRoute (demo)", `*@example.com` builders) and the
-      hosted end-to-end test role "Junior Backend Developer (hosted E2E test)" with its 4 `*.test@example.com` builders.
+Notes only: do these when the founders say so.
+
+- [ ] Keep the fictional seed role as a clearly labelled **demo** to show founders: rename the company
+      "TiffinRoute (demo)" to **"Demo Startup"** and start the role title with **"[Demo]"**. Its shortlist is
+      already published, so the company view of it is ready to show.
+- [ ] Remove only the hosted end-to-end test role "Junior Backend Developer (hosted E2E test)"
+      (`7e74a9aa-3964-45c1-b134-7149a5453a85`) and its 4 builders: `kavya.menon.test@`, `rohan.das.test@`,
+      `sneha.kulkarni.test@`, `farah.qureshi.test@example.com` (submissions, résumé files, interviews, shortlist,
+      feedback, auth users).
 - [ ] Customise the Supabase email templates (Authentication → Emails → Templates) with Forge10 branding, e.g.
       subject "Your Forge10 sign-in link", for both **Magic link** and **Confirm signup** (first-time users get the
       second one).
 - [ ] Switch to the paid Gemini tier (above).
-- [ ] Résumé brain: `gemini-3.8-flash` took up to 95 s and timed out once on the free tier (the retry worked);
-      consider a faster model for `GEMINI_MODEL_RESUME`.
+
+Done: the résumé brain moved from `gemini-3.8-flash` (56 s average, one timeout) to `gemini-3.1-flash-lite`
+(about 3 s), on hosted and locally.
 
 ## Scripts
 
