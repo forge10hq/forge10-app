@@ -16,7 +16,7 @@ export default function Home() {
     <div className="graph-paper min-h-full border-b-2 border-ink">
       <Container className="flex flex-col gap-10 py-14 sm:py-20">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
           className="flex max-w-[760px] flex-col gap-6"

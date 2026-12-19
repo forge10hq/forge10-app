@@ -48,13 +48,14 @@ wakes it every minute (pg_cron) and right after **Run screening**. Tell the data
 once per environment. The values go into Supabase Vault, never into git:
 
 ```bash
-# worker served locally by Deno on port 8788 (see "Edge Functions without Docker access" below)
+# local: the worker runs in the edge-runtime container (`npx supabase start`); run again after `db reset`
 docker exec -i supabase_db_forge10-app psql -U postgres -d postgres \
-  -v worker_url='http://host.docker.internal:8788' -v worker_secret="$WORKER_SECRET" \
+  -v worker_url='http://kong:8000/functions/v1/worker' -v worker_secret="$WORKER_SECRET" \
   < supabase/setup/worker_cron.sql
 ```
 
-With the edge-runtime container working, use `worker_url='http://kong:8000/functions/v1/worker'` instead.
+The edge runtime reads `supabase/functions/.env` when it starts: after changing it, `npx supabase stop && npx supabase start`.
+After changing function code, `docker restart supabase_edge_runtime_forge10-app`.
 
 **Free-tier limit:** daily quotas are per project *and per model* (e.g. `gemini-3.8-flash`: 20 requests/day),
 and a submission needs 2 (code + resume). If one model's quota is used up, point `GEMINI_MODEL_CODE` /
@@ -76,6 +77,23 @@ tied to file + lines. The builder sees **Start your interview** on My applicatio
   checked against what the candidate actually said (unmatched quotes are dropped).
 - Free tier: about 20 Live sessions/day, and a text interview uses ~10–20 calls of `GEMINI_MODEL_INTERVIEW`.
 
+### Shortlist, publish, feedback (Week 4)
+
+Admin → **Shortlist** on a role (`/admin/shortlist?role=…`):
+
+1. **Build report** queues a `build_report` job: every candidate with a scored interview is ranked by the scoring
+   formula (overrides included; ties: interview score, then who submitted first). Anyone whose interview shows they
+   could not explain their own code (`understanding_of_own_code` < 40) is never shortlisted. The Report Writer
+   (`GEMINI_MODEL_REPORT`) sees only `C1…C10` and redacted notes; names are attached afterwards. Then a
+   `write_feedback` job drafts feedback (two strengths, one improvement, never scores) for every screened builder.
+2. Preview the draft (same page the company will see), then **Publish to company**. Only now does the company's
+   Shortlist tab show names, code, transcripts and scores, and only for the ranked candidates.
+3. **Close role & release feedback**: builders see their feedback on My applications; everyone not shortlisted is
+   marked not selected.
+
+`/admin/prompts` shows the prompt files (served by the `files` function, not the public site) and every AI call
+with errors and latency. Résumés open through 60-second signed links from the `files` function.
+
 Then:
 
 ```bash
@@ -89,29 +107,56 @@ Sign-in emails land in the local inbox at http://127.0.0.1:54324.
 If `supabase start` fails with `mkdir /host_mnt/Users/<you>/Desktop: operation not permitted`, macOS is
 blocking Docker from the Desktop folder. Fix: System Settings → Privacy & Security → Files and Folders →
 Docker → turn on **Desktop Folder** (or give Docker Full Disk Access), then restart Docker Desktop.
-Until then, `npx supabase start -x edge-runtime,studio` runs everything except Edge Functions and Studio.
+Fallback without Docker access: `npx supabase start -x edge-runtime,studio`, then serve a function with Deno via
+`scripts/dev-function.sh <name> <port>` and point the worker URL / `NEXT_PUBLIC_FUNCTIONS_URL` at it.
 
-**Edge Functions without Docker access:** serve each with Deno directly (reads `supabase/functions/.env`
-and the local keys from `supabase status`, prints nothing secret):
+## Demo data (fictional)
 
-```bash
-scripts/dev-function.sh worker 8788       # the queue worker (the database calls it)
-scripts/dev-function.sh interview 8789    # the browser calls it: set NEXT_PUBLIC_FUNCTIONS_URL=http://127.0.0.1:8789 in .env.local
-```
-
-`NEXT_PUBLIC_FUNCTIONS_URL` only works against a local Supabase URL; leave it empty once the edge runtime runs.
-
-## Demo data (local only)
-
-`supabase/seed.sql` loads fictional data on `npm run db:reset`:
+`supabase/seed.sql` loads fictional data on `npm run db:reset` (and once on hosted, with `--include-seed`):
 
 - `demo-founder@example.com`: owner of "TiffinRoute (demo)" with one live role and one draft role.
-- 10 fictional builders (Ananya R. … Harsh V.) with screened and interviewed submissions.
+- 12 fictional builders with screened and interviewed submissions, transcripts and evidence: the 10 sample
+  candidates from `design/Shortlist.png` plus 2 who could not explain their code; 4 more only registered.
 - Admin: any email in the `admin_emails` table (`forge10hq@gmail.com`). Sign in with it to see `/admin`.
 
 Week 2 test fixtures (public, fictional): `github.com/forge10hq/forge10-test-slot-booker-{great,average,weak,template,wrong}`.
 Sign up as a builder with any `*@example.com` address, submit one of them on `/challenge?id=00000000-0000-4000-8000-0000000c4a01`,
 then run screening from `/admin` → **Screening**.
+
+## Deploy (hosted)
+
+Live app: **https://forge10-app.forge10hq.workers.dev** (noindex). Ask the founders before each step. Nothing secret
+is ever printed or committed.
+
+| Piece | Where | How |
+|---|---|---|
+| Database | Supabase project `qxvnducprgxxlyojwzzq` | `npx supabase link --project-ref qxvnducprgxxlyojwzzq`, then `npx supabase db push --remote` (`--include-seed` the first time) |
+| Function secrets | Supabase | fill `supabase/functions/.env.hosted` (gitignored), then `npx supabase secrets set --env-file supabase/functions/.env.hosted` |
+| Edge Functions | Supabase | `npx supabase functions deploy` (all four: worker, interview, generate-challenge, files) |
+| Worker wake-up | hosted Vault + pg_cron | run `supabase/setup/worker_cron.sql` against hosted with `worker_url='https://qxvnducprgxxlyojwzzq.supabase.co/functions/v1/worker'` and the same `WORKER_SECRET` (psql with `-v`, or `npx supabase db query --remote --file` on a filled-in temporary copy that is deleted right after) |
+| Sign-in email | Supabase → Authentication | custom SMTP: Gmail `smtp.gmail.com:465` with an app password; Site URL + redirect `https://forge10-app.forge10hq.workers.dev/**` |
+| Frontend | Cloudflare Worker `forge10-app` (static assets) | public values in `.env.production.local`, then `npm run build && npx wrangler deploy` |
+
+`public/_headers` sends `X-Robots-Tag: noindex, nofollow` on every page; `robots.txt` disallows everything.
+
+### Switching to the paid Gemini tier
+
+1. In Google AI Studio, set up billing on the same project (Cloud Billing account + prepaid credit). The API key
+   does not change.
+2. `AI_TIER=paid` in the function secrets, and `NEXT_PUBLIC_AI_TIER=paid` for the frontend build: the pilot banner
+   disappears and the consent text drops the "free tier may use data" line. Redeploy.
+3. Optional: stronger models per brain (`GEMINI_MODEL_CODE`, `_RESUME`, `_INTERVIEW`, `_SCORE`, `_REPORT`).
+
+### Before the first real pilot
+
+- [ ] Remove the fictional data from hosted: the seed ("TiffinRoute (demo)", `*@example.com` builders) and the
+      hosted end-to-end test role "Junior Backend Developer (hosted E2E test)" with its 4 `*.test@example.com` builders.
+- [ ] Customise the Supabase email templates (Authentication → Emails → Templates) with Forge10 branding, e.g.
+      subject "Your Forge10 sign-in link", for both **Magic link** and **Confirm signup** (first-time users get the
+      second one).
+- [ ] Switch to the paid Gemini tier (above).
+- [ ] Résumé brain: `gemini-3.8-flash` took up to 95 s and timed out once on the free tier (the retry worked);
+      consider a faster model for `GEMINI_MODEL_RESUME`.
 
 ## Scripts
 

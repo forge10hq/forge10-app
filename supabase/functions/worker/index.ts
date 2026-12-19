@@ -4,7 +4,7 @@
  * Auth: x-worker-secret header must equal WORKER_SECRET. JWT verification is off for this function.
  *
  * Loop: claim_next_job() → run → done | requeue with backoff | failed. Stops starting new jobs after
- * ~50 s so a single invocation stays well inside Edge Function time limits.
+ * ~40 s so a single invocation stays inside the 150 s Edge Function wall clock.
  */
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
@@ -12,9 +12,11 @@ import { AiError } from '../_shared/ai.ts';
 import { decideRetry } from '../_shared/backoff.ts';
 import { ScreenError, screenSubmission } from '../_shared/screen.ts';
 import { planInterview, scoreInterview } from '../_shared/interview-jobs.ts';
+import { buildReport, writeFeedback } from '../_shared/report-job.ts';
 import { fail, json } from '../_shared/cors.ts';
 
-const TIME_BUDGET_MS = 50_000;
+// Hosted Free plan: 150 s wall clock per invocation. Stop starting jobs after 40 s so one slow AI call (≤ 90 s) still fits.
+const TIME_BUDGET_MS = 40_000;
 
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -106,6 +108,10 @@ async function drain(admin: any): Promise<void> {
         outcome = await planInterview(admin, job.ref_id);
       } else if (job.type === 'score_interview') {
         outcome = await scoreInterview(admin, job.ref_id);
+      } else if (job.type === 'build_report') {
+        outcome = await buildReport(admin, job.ref_id);
+      } else if (job.type === 'write_feedback') {
+        outcome = await writeFeedback(admin, job.ref_id);
       } else {
         throw new ScreenError(`Job type ${job.type} is not handled yet.`, false);
       }
@@ -113,6 +119,9 @@ async function drain(admin: any): Promise<void> {
       results.push({ job: job.id, outcome });
     } catch (e) {
       const c = classify(e);
+      if (c.message === 'Unexpected error') {
+        console.error(`job ${job.type} failed:`, e instanceof Error ? e.message.slice(0, 300) : 'unknown');
+      }
       const d = decideRetry(c, job.attempts);
       if (d.action === 'requeue') {
         await admin
@@ -144,6 +153,11 @@ async function drain(admin: any): Promise<void> {
         if (job.type === 'plan_interview' || job.type === 'score_interview') {
           // shown to the admin, who can re-plan / re-score
           await admin.from('interviews').update({ last_error: c.message }).eq('id', job.ref_id);
+        }
+        if (job.type === 'build_report' || job.type === 'write_feedback') {
+          // shown on the admin shortlist page, which offers "Build again"
+          const prefix = job.type === 'write_feedback' ? 'Feedback: ' : '';
+          await admin.from('shortlists').upsert({ role_id: job.ref_id, last_error: `${prefix}${c.message}`.slice(0, 200) }, { onConflict: 'role_id' });
         }
         results.push({ job: job.id, outcome: 'failed' });
       }

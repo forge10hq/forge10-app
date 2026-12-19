@@ -519,6 +519,14 @@
       "import_map": "./functions/interview/deno.json",
       "entrypoint": "./functions/interview/index.ts",
       "static_files": ["./functions/_shared/prompts/*.md"]
+    },
+    "files": {
+      "enabled": true,
+      // user JWT: résumé signed URLs (admin / company after publish) and the read-only prompt list (admin)
+      "verify_jwt": true,
+      "import_map": "./functions/files/deno.json",
+      "entrypoint": "./functions/files/index.ts",
+      "static_files": ["./functions/_shared/prompts/*.md"]
     }
   }
 }

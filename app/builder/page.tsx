@@ -6,7 +6,8 @@ import { motion } from 'motion/react';
 import { ArrowRight, Pencil } from 'lucide-react';
 import { supabase, type Enums } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { builderStatus, openInterview, useBuilder, type OpenInterview } from '@/lib/builder';
+import { builderStatus, openInterview, useBuilder, type MyFeedback, type OpenInterview } from '@/lib/builder';
+import { FeedbackCard } from '@/components/forge/FeedbackCard';
 import { formatDate } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,8 @@ type App = {
   at: string;
   /** an interview the builder can start or continue */
   interview: OpenInterview | null;
+  /** released after the role closes */
+  feedback: MyFeedback | null;
 };
 
 function Applications() {
@@ -36,10 +39,11 @@ function Applications() {
     if (!uid) return;
     setApps({ status: 'loading', data: [] });
     const sb = supabase();
-    const [regs, subs, ivs] = await Promise.all([
+    const [regs, subs, ivs, fb] = await Promise.all([
       sb.from('registrations').select('challenge_id, created_at').eq('builder_id', uid),
       sb.from('submissions').select('challenge_id, status, created_at').eq('builder_id', uid),
       sb.rpc('my_interviews'),
+      sb.rpc('my_feedback'),
     ]);
     if (regs.error || subs.error) return setApps({ status: 'error', data: [] });
     const ids = [...new Set([...(regs.data ?? []), ...(subs.data ?? [])].map((r) => r.challenge_id))];
@@ -56,6 +60,7 @@ function Applications() {
         status: sub?.status ?? 'registered',
         at: sub?.created_at ?? reg?.created_at ?? '',
         interview: openInterview(ivs.data, id),
+        feedback: ((fb.data ?? []) as MyFeedback[]).find((f) => f.challenge_id === id) ?? null,
       };
     });
     list.sort((a, b) => b.at.localeCompare(a.at));
@@ -111,7 +116,7 @@ function Applications() {
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </div>
                   <h2 className="m-0 font-display text-[20px] font-extrabold leading-tight tracking-[-0.02em]">{a.title}</h2>
-                  <p className="m-0 text-[15px] leading-[1.5] text-body">{st.body}</p>
+                  <p className="m-0 text-[15px] leading-[1.5] text-body">{a.feedback ? 'This role is closed. Thank you for building. Your feedback is below.' : st.body}</p>
                   <div className="flex items-center justify-between gap-3 border-t-2 border-hairline pt-3 text-[14px]">
                     <span className="text-muted">{a.deadline ? `Closes ${formatDate(a.deadline)}` : ''}</span>
                     <span className={a.interview ? 'inline-flex items-center gap-1 rounded-card border-2 border-ink bg-ember px-3 py-1.5 font-bold' : 'inline-flex items-center gap-1 font-bold'}>
@@ -120,6 +125,11 @@ function Applications() {
                     </span>
                   </div>
                 </Link>
+                {a.feedback && (
+                  <div className="mt-3">
+                    <FeedbackCard feedback={a.feedback} />
+                  </div>
+                )}
               </motion.li>
             );
           })}

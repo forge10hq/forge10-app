@@ -36,7 +36,7 @@ export type GenerateOptions = {
 };
 
 /** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
-export type Brain = 'challenge' | 'code' | 'resume' | 'interview_plan' | 'interview' | 'interview_score';
+export type Brain = 'challenge' | 'code' | 'resume' | 'interview_plan' | 'interview' | 'interview_score' | 'report';
 const BRAIN_MODEL_ENV: Record<Brain, string | null> = {
   challenge: null,
   code: 'GEMINI_MODEL_CODE',
@@ -44,6 +44,7 @@ const BRAIN_MODEL_ENV: Record<Brain, string | null> = {
   interview_plan: 'GEMINI_MODEL_CODE', // reads the code, like the code screener
   interview: 'GEMINI_MODEL_INTERVIEW', // text-mode interviewer
   interview_score: 'GEMINI_MODEL_SCORE',
+  report: 'GEMINI_MODEL_REPORT', // Report Writer + builder feedback
 };
 
 export function modelFor(brain: Brain | undefined): string | undefined {

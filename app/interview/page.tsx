@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Clock, FileCode2, Headphones, Keyboard, Mic, MicOff, PhoneOff, Send, TriangleAlert } from 'lucide-react';
 import { callFunction, friendlyDbError, supabase } from '@/lib/supabase';
+import { env } from '@/lib/env';
 import { cn, uuidParam } from '@/lib/utils';
 import { LiveSession, type ToolCall } from '@/lib/interview/live';
 import { Player, startMic, type Mic as MicHandle } from '@/lib/interview/audio';
@@ -196,8 +197,11 @@ function PreCheck({ info, reload, onStart }: { info: Info; reload: () => Promise
         <h2 className="m-0 font-display text-[20px] font-extrabold tracking-[-0.02em]">Your consent</h2>
         <p className="m-0 text-[15px] leading-[1.55] text-body">
           The interview is transcribed and scored, and a person at Forge10 reviews the result. Your voice is sent to Google’s Gemini AI to run the
-          conversation. We store the text transcript, not a recording. During this pilot we use Gemini’s free tier, where Google may use the data to
-          improve its products. Do not share private information. Your name, college, gender and city are never used for scoring.
+          conversation. We store the text transcript, not a recording.{' '}
+          {env.aiTier === 'free'
+            ? 'During this pilot we use Gemini’s free tier, where Google may use the data to improve its products. Do not share private information. '
+            : 'Google does not use it to train its models. '}
+          Your name, college, gender and city are never used for scoring.
         </p>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] font-bold">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#16120f]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I understand and agree.
