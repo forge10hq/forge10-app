@@ -125,14 +125,15 @@ then run screening from `/admin` → **Screening**.
 
 ## Deploy (hosted)
 
-Ask the founders before each step. Nothing secret is ever printed or committed.
+Live app: **https://forge10-app.forge10hq.workers.dev** (noindex). Ask the founders before each step. Nothing secret
+is ever printed or committed.
 
 | Piece | Where | How |
 |---|---|---|
 | Database | Supabase project `qxvnducprgxxlyojwzzq` | `npx supabase link --project-ref qxvnducprgxxlyojwzzq`, then `npx supabase db push --remote` (`--include-seed` the first time) |
 | Function secrets | Supabase | fill `supabase/functions/.env.hosted` (gitignored), then `npx supabase secrets set --env-file supabase/functions/.env.hosted` |
 | Edge Functions | Supabase | `npx supabase functions deploy` (all four: worker, interview, generate-challenge, files) |
-| Worker wake-up | hosted Vault + pg_cron | `psql "<hosted connection string>" -v worker_url='https://qxvnducprgxxlyojwzzq.supabase.co/functions/v1/worker' -v worker_secret="…" < supabase/setup/worker_cron.sql` |
+| Worker wake-up | hosted Vault + pg_cron | run `supabase/setup/worker_cron.sql` against hosted with `worker_url='https://qxvnducprgxxlyojwzzq.supabase.co/functions/v1/worker'` and the same `WORKER_SECRET` (psql with `-v`, or `npx supabase db query --remote --file` on a filled-in temporary copy that is deleted right after) |
 | Sign-in email | Supabase → Authentication | custom SMTP: Gmail `smtp.gmail.com:465` with an app password; Site URL + redirect `https://forge10-app.forge10hq.workers.dev/**` |
 | Frontend | Cloudflare Worker `forge10-app` (static assets) | public values in `.env.production.local`, then `npm run build && npx wrangler deploy` |
 
@@ -145,6 +146,17 @@ Ask the founders before each step. Nothing secret is ever printed or committed.
 2. `AI_TIER=paid` in the function secrets, and `NEXT_PUBLIC_AI_TIER=paid` for the frontend build: the pilot banner
    disappears and the consent text drops the "free tier may use data" line. Redeploy.
 3. Optional: stronger models per brain (`GEMINI_MODEL_CODE`, `_RESUME`, `_INTERVIEW`, `_SCORE`, `_REPORT`).
+
+### Before the first real pilot
+
+- [ ] Remove the fictional data from hosted: the seed ("TiffinRoute (demo)", `*@example.com` builders) and the
+      hosted end-to-end test role "Junior Backend Developer (hosted E2E test)" with its 4 `*.test@example.com` builders.
+- [ ] Customise the Supabase email templates (Authentication → Emails → Templates) with Forge10 branding, e.g.
+      subject "Your Forge10 sign-in link", for both **Magic link** and **Confirm signup** (first-time users get the
+      second one).
+- [ ] Switch to the paid Gemini tier (above).
+- [ ] Résumé brain: `gemini-3.8-flash` took up to 95 s and timed out once on the free tier (the retry worked);
+      consider a faster model for `GEMINI_MODEL_RESUME`.
 
 ## Scripts
 
