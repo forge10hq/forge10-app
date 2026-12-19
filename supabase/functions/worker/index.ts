@@ -10,7 +10,7 @@ import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
 import { AiError } from '../_shared/ai.ts';
 import { decideRetry } from '../_shared/backoff.ts';
-import { screenSubmission, ScreenError } from '../_shared/screen.ts';
+import { ScreenError, screenSubmission } from '../_shared/screen.ts';
 import { fail, json } from '../_shared/cors.ts';
 
 const TIME_BUDGET_MS = 50_000;
@@ -23,65 +23,130 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 /** Classify any error into what the retry policy needs. Messages stay short and secret-free. */
-function classify(e: unknown): { retryable: boolean; rateLimited?: boolean; retryAfterMs?: number; message: string } {
-  if (e instanceof ScreenError) return { retryable: e.retryable, rateLimited: e.rateLimited, retryAfterMs: e.retryAfterMs, message: e.message };
+function classify(
+  e: unknown,
+): {
+  retryable: boolean;
+  rateLimited?: boolean;
+  retryAfterMs?: number;
+  message: string;
+} {
+  if (e instanceof ScreenError) {
+    return {
+      retryable: e.retryable,
+      rateLimited: e.rateLimited,
+      retryAfterMs: e.retryAfterMs,
+      message: e.message,
+    };
+  }
   if (e instanceof AiError) {
-    if (e.code === 'rate_limited') return { retryable: true, rateLimited: true, retryAfterMs: e.retryAfterMs, message: 'AI rate limit reached' };
-    return { retryable: e.code !== 'not_configured', message: `AI: ${e.message}`.slice(0, 200) };
+    if (e.code === 'rate_limited') {
+      return {
+        retryable: true,
+        rateLimited: true,
+        retryAfterMs: e.retryAfterMs,
+        message: 'AI rate limit reached',
+      };
+    }
+    return {
+      retryable: e.code !== 'not_configured',
+      message: `AI: ${e.message}`.slice(0, 200),
+    };
   }
   return { retryable: true, message: 'Unexpected error' };
 }
 
 export default {
   fetch: withSupabase({ auth: 'none' }, async (req, ctx) => {
-    if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Use POST.');
+    if (req.method !== 'POST') {
+      return fail(405, 'method_not_allowed', 'Use POST.');
+    }
     const expected = Deno.env.get('WORKER_SECRET') ?? '';
     const got = req.headers.get('x-worker-secret') ?? '';
-    if (!expected || !safeEqual(got, expected)) return fail(401, 'unauthorized', 'Not allowed.');
-
-    const admin = ctx.supabaseAdmin;
-    const started = Date.now();
-    const results: Array<{ job: string; outcome: string }> = [];
-
-    while (Date.now() - started < TIME_BUDGET_MS) {
-      const { data, error } = await admin.rpc('claim_next_job');
-      if (error) {
-        console.error('claim_next_job failed:', error.message);
-        break;
-      }
-      const job = Array.isArray(data) ? data[0] : null;
-      if (!job) break;
-
-      try {
-        if (job.type !== 'screen') throw new ScreenError(`Job type ${job.type} is not handled yet.`, false);
-        const r = await screenSubmission(admin, job.ref_id);
-        await admin.from('jobs').update({ status: 'done', last_error: null }).eq('id', job.id);
-        results.push({ job: job.id, outcome: r.status });
-      } catch (e) {
-        const c = classify(e);
-        const d = decideRetry(c, job.attempts);
-        if (d.action === 'requeue') {
-          await admin
-            .from('jobs')
-            .update({
-              status: 'queued',
-              run_after: new Date(Date.now() + d.delayMs).toISOString(),
-              attempts: d.countAttempt ? job.attempts : Math.max(0, job.attempts - 1),
-              last_error: c.message,
-            })
-            .eq('id', job.id);
-          results.push({ job: job.id, outcome: `requeued in ${Math.round(d.delayMs / 1000)}s` });
-          if (c.rateLimited) break; // the provider asked us to wait: stop this run
-        } else {
-          await admin.from('jobs').update({ status: 'failed', last_error: c.message }).eq('id', job.id);
-          if (job.type === 'screen') {
-            // back to 'submitted' so "Run screening" can pick it up again
-            await admin.from('submissions').update({ status: 'submitted' }).eq('id', job.ref_id).eq('status', 'screening');
-          }
-          results.push({ job: job.id, outcome: 'failed' });
-        }
-      }
+    if (!expected || !safeEqual(got, expected)) {
+      return fail(401, 'unauthorized', 'Not allowed.');
     }
-    return json({ processed: results.length, results });
+
+    // Reply at once and work in the background: the caller (pg_net / cron) only needs a nudge,
+    // and holding its connection for minutes just produces client timeouts.
+    const work = drain(ctx.supabaseAdmin).catch((e) =>
+      console.error(
+        'worker loop failed:',
+        e instanceof Error ? e.message : 'unknown',
+      )
+    );
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(work);
+    return json({ accepted: true }, 202);
   }),
 };
+
+// deno-lint-ignore no-explicit-any
+async function drain(admin: any): Promise<void> {
+  const started = Date.now();
+  const results: Array<{ job: string; outcome: string }> = [];
+
+  while (Date.now() - started < TIME_BUDGET_MS) {
+    const { data, error } = await admin.rpc('claim_next_job');
+    if (error) {
+      console.error('claim_next_job failed:', error.message);
+      break;
+    }
+    const job = Array.isArray(data) ? data[0] : null;
+    if (!job) break;
+
+    try {
+      if (job.type !== 'screen') {
+        throw new ScreenError(
+          `Job type ${job.type} is not handled yet.`,
+          false,
+        );
+      }
+      const r = await screenSubmission(admin, job.ref_id, {
+        since: job.created_at,
+      });
+      await admin.from('jobs').update({ status: 'done', last_error: null }).eq(
+        'id',
+        job.id,
+      );
+      results.push({
+        job: job.id,
+        outcome: r.resumedCode ? `${r.status} (code review reused)` : r.status,
+      });
+    } catch (e) {
+      const c = classify(e);
+      const d = decideRetry(c, job.attempts);
+      if (d.action === 'requeue') {
+        await admin
+          .from('jobs')
+          .update({
+            status: 'queued',
+            run_after: new Date(Date.now() + d.delayMs).toISOString(),
+            attempts: d.countAttempt ? job.attempts : Math.max(0, job.attempts - 1),
+            last_error: c.message,
+          })
+          .eq('id', job.id);
+        results.push({
+          job: job.id,
+          outcome: `requeued in ${Math.round(d.delayMs / 1000)}s`,
+        });
+        if (c.rateLimited) break; // the provider asked us to wait: stop this run
+      } else {
+        await admin.from('jobs').update({
+          status: 'failed',
+          last_error: c.message,
+        }).eq('id', job.id);
+        if (job.type === 'screen') {
+          // back to 'submitted' so "Run screening" can pick it up again
+          await admin.from('submissions').update({ status: 'submitted' }).eq(
+            'id',
+            job.ref_id,
+          ).eq('status', 'screening');
+        }
+        results.push({ job: job.id, outcome: 'failed' });
+      }
+    }
+  }
+  if (results.length) console.log('worker processed', JSON.stringify(results));
+}

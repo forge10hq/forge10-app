@@ -97,41 +97,99 @@ function codePrompt(l: Loaded, snap: RepoSnapshot, identity: Identity): { text: 
   return { text, redactions };
 }
 
-export type ScreenResult = { status: 'screened' | 'flagged' };
+export type ScreenResult = { status: 'screened' | 'flagged'; resumedCode: boolean };
 
-export async function screenSubmission(admin: SupabaseClient, submissionId: string): Promise<ScreenResult> {
+type Manifest = {
+  sha: string;
+  branch: string;
+  files: { path: string; bytes: number }[];
+  skipped: { path: string; reason: string }[];
+  truncated: boolean;
+  total_bytes: number;
+  identity_redactions: number;
+  /** set when the code review finished; lets a retry of the same job skip straight to the resume */
+  code_screened_at?: string;
+};
+
+/**
+ * @param opts.since  the job's created_at. A code review saved after this moment belongs to this job
+ *                    (an earlier attempt that then failed on the resume), so it is reused, not repeated.
+ */
+export async function screenSubmission(admin: SupabaseClient, submissionId: string, opts: { since?: string } = {}): Promise<ScreenResult> {
   const l = await load(admin, submissionId);
 
-  // ── Code ──
-  let snap: RepoSnapshot | null = null;
-  let repoProblem: string | null = null;
-  try {
-    snap = await fetchRepo(l.submission.repo_url);
-  } catch (e) {
-    if (e instanceof RepoError) {
-      if (e.code === 'rate_limited') throw new ScreenError(e.message, true, true, e.retryAfterMs);
-      if (e.code === 'upstream') throw new ScreenError(e.message, true);
-      repoProblem = e.code === 'private' ? 'Repository is private, so the code could not be reviewed.'
-        : e.code === 'empty' ? 'Repository is empty.'
-        : 'Repository not found (deleted, renamed or private).';
-    } else {
-      throw new ScreenError('Could not read the repository.', true);
-    }
-  }
+  const { data: prev } = await admin
+    .from('screenings')
+    .select('code_scores, code_summary, strengths, weaknesses, probe_points, red_flags, model, repo_manifest')
+    .eq('submission_id', submissionId)
+    .maybeSingle();
+  const prevManifest = (prev?.repo_manifest ?? null) as Manifest | null;
+  const reuse = !!(opts.since && prev?.code_scores && prevManifest?.code_screened_at && prevManifest.code_screened_at >= opts.since);
 
+  // ── Code ──
   let code: CodeOutput | null = null;
   let model: string | null = null;
-  let redactions = 0;
-  if (snap && snap.files.length > 0) {
-    const prompt = codePrompt(l, snap, l.identity);
-    redactions += prompt.redactions;
-    const leak = leaksIdentity(prompt.text, l.identity, { caseSensitiveNames: true });
-    if (leak) throw new ScreenError('Redaction check failed: identity found in the code prompt. Nothing was sent.', false);
-    const out = await generateJSON('code-screen', prompt.text, CodeOutput, { logClient: admin, refId: submissionId, temperature: 0.2 });
-    code = out.data;
-    model = out.model;
-  } else if (snap) {
-    repoProblem = 'Repository has no readable source files.';
+  let manifest: Manifest | null = null;
+  let repoProblem: string | null = null;
+
+  if (reuse && prev) {
+    const sc = prev.code_scores as { code_quality: number; problem_solving: number; tests_docs: number };
+    code = { ...sc, summary: prev.code_summary ?? '', strengths: prev.strengths, weaknesses: prev.weaknesses, probe_points: prev.probe_points, red_flags: prev.red_flags };
+    model = prev.model;
+    manifest = prevManifest;
+  } else {
+    let snap: RepoSnapshot | null = null;
+    try {
+      snap = await fetchRepo(l.submission.repo_url);
+    } catch (e) {
+      if (e instanceof RepoError) {
+        if (e.code === 'rate_limited') throw new ScreenError(e.message, true, true, e.retryAfterMs);
+        if (e.code === 'upstream') throw new ScreenError(e.message, true);
+        repoProblem = e.code === 'private' ? 'Repository is private, so the code could not be reviewed.'
+          : e.code === 'empty' ? 'Repository is empty.'
+          : 'Repository not found (deleted, renamed or private).';
+      } else {
+        throw new ScreenError('Could not read the repository.', true);
+      }
+    }
+    if (snap && snap.files.length > 0) {
+      const prompt = codePrompt(l, snap, l.identity);
+      const leak = leaksIdentity(prompt.text, l.identity, { caseSensitiveNames: true });
+      if (leak) throw new ScreenError('Redaction check failed: identity found in the code prompt. Nothing was sent.', false);
+      const out = await generateJSON('code-screen', prompt.text, CodeOutput, { logClient: admin, refId: submissionId, temperature: 0.2 });
+      code = out.data;
+      model = out.model;
+      manifest = {
+        sha: snap.sha,
+        branch: snap.defaultBranch,
+        files: snap.files.map((f) => ({ path: f.path, bytes: f.bytes })),
+        skipped: snap.skipped,
+        truncated: snap.truncated,
+        total_bytes: snap.totalBytes,
+        identity_redactions: prompt.redactions,
+        code_screened_at: new Date().toISOString(),
+      };
+      // Save the code review now: if the resume step fails, the retry reuses it.
+      const { error } = await admin.from('screenings').upsert(
+        {
+          submission_id: submissionId,
+          code_scores: { code_quality: code.code_quality, problem_solving: code.problem_solving, tests_docs: code.tests_docs },
+          code_summary: code.summary,
+          strengths: code.strengths,
+          weaknesses: code.weaknesses,
+          probe_points: code.probe_points,
+          red_flags: code.red_flags,
+          resume_fit: null,
+          model,
+          repo_manifest: manifest,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'submission_id' },
+      );
+      if (error) throw new ScreenError('Could not save the code review.', true);
+    } else if (snap) {
+      repoProblem = 'Repository has no readable source files.';
+    }
   }
 
   // ── Resume ──
@@ -179,17 +237,7 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
       probe_points: code?.probe_points ?? [],
       red_flags: redFlags,
       model,
-      repo_manifest: snap
-        ? {
-            sha: snap.sha,
-            branch: snap.defaultBranch,
-            files: snap.files.map((f) => ({ path: f.path, bytes: f.bytes })),
-            skipped: snap.skipped,
-            truncated: snap.truncated,
-            total_bytes: snap.totalBytes,
-            identity_redactions: redactions,
-          }
-        : null,
+      repo_manifest: manifest,
       resume_redactions: resumeRedactions,
       updated_at: new Date().toISOString(),
     },
@@ -200,5 +248,5 @@ export async function screenSubmission(admin: SupabaseClient, submissionId: stri
   // Red flags mark the submission for a human look; they never reject anyone automatically.
   const status = redFlags.length > 0 ? 'flagged' : 'screened';
   await admin.from('submissions').update({ status }).eq('id', submissionId);
-  return { status };
+  return { status, resumedCode: reuse };
 }

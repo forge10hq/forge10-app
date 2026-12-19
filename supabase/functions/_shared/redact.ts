@@ -48,6 +48,33 @@ function phonePattern(phone: string): RegExp | null {
   return new RegExp(`(?:\\+?91[\\s-]*)?${last10.split('').map(escapeRe).join('[\\s-]*')}`, 'g');
 }
 
+/**
+ * Name parts that are also everyday English or code words. In code these are matched only as names
+ * (Harsh / HARSH), so "a harsh penalty" or "ram usage" stay intact. Every other name part, and the
+ * full name, is matched in any case ("made by sneha kulkarni").
+ */
+export const COMMON_WORD_NAMES = new Set([
+  'harsh', 'dev', 'ram', 'param', 'deep', 'joy', 'rose', 'hope', 'sunny', 'lucky', 'rocky', 'honey', 'prince',
+  'jay', 'ray', 'will', 'mark', 'grace', 'faith', 'sky', 'king', 'noble', 'amber', 'ruby', 'lily', 'max', 'rich',
+  'bill', 'art', 'pat', 'guy', 'man', 'nav', 'arc', 'sweet', 'neon', 'bal', 'sat', 'son',
+]);
+
+const word = (v: string) => `(?<![\\p{L}\\p{N}_])${escapeRe(v)}(?![\\p{L}\\p{N}_])`;
+
+/** Global regexes for the builder's name. codeMode keeps common-word parts case-sensitive. */
+function namePatterns(fullName: string | null | undefined, codeMode: boolean, minLen = 3): RegExp[] {
+  const out: RegExp[] = [];
+  for (const part of nameParts(fullName).filter((p) => p.length >= minLen)) {
+    const isFull = /\s/.test(part.trim());
+    if (codeMode && !isFull && COMMON_WORD_NAMES.has(part.toLowerCase())) {
+      for (const v of new Set([part, part.toUpperCase(), part[0].toUpperCase() + part.slice(1).toLowerCase()])) out.push(new RegExp(word(v), 'gu'));
+    } else {
+      out.push(new RegExp(word(part), 'giu'));
+    }
+  }
+  return out;
+}
+
 function identityPass(text: string, id: Identity, counter: { n: number }, opts: { caseSensitiveNames: boolean }): string {
   let out = text;
   if (id.email) out = replaceAll(out, new RegExp(escapeRe(id.email), 'gi'), counter);
@@ -60,14 +87,7 @@ function identityPass(text: string, id: Identity, counter: { n: number }, opts: 
     // whole handle, including inside github.com/<handle> paths
     out = replaceAll(out, new RegExp(`(?<![A-Za-z0-9-])${escapeRe(id.githubUsername)}(?![A-Za-z0-9-])`, 'gi'), counter);
   }
-  for (const part of nameParts(id.fullName)) {
-    // In code, match the name as a name (Ananya / ANANYA), not inside identifiers like "ram" in "program".
-    const flags = opts.caseSensitiveNames ? 'g' : 'gi';
-    const variants = opts.caseSensitiveNames ? [...new Set([part, part.toUpperCase(), part[0].toUpperCase() + part.slice(1).toLowerCase()])] : [part];
-    for (const v of variants) {
-      out = replaceAll(out, new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(v)}(?![\\p{L}\\p{N}_])`, `${flags}u`), counter);
-    }
-  }
+  for (const re of namePatterns(id.fullName, opts.caseSensitiveNames)) out = replaceAll(out, re, counter);
   return out;
 }
 
@@ -121,20 +141,17 @@ export function redactResume(text: string, id: Identity): Redacted {
 /**
  * Last-line guard: returns the identity token that survived redaction, or null.
  * Use { caseSensitiveNames: true } for code (same matching as redactIdentity), so ordinary words
- * like "harsh" in a comment don't block a builder named Harsh.
+ * like "harsh" in a comment don't block a builder named Harsh (see COMMON_WORD_NAMES).
  */
 export function leaksIdentity(text: string, id: Identity, opts: { caseSensitiveNames?: boolean } = {}): string | null {
   const exact = [id.githubUsername, id.email, id.college].filter((p): p is string => !!p && p.trim().length >= 3);
   for (const p of exact) {
     if (new RegExp(`(?<![\\p{L}\\p{N}_-])${escapeRe(p.trim())}(?![\\p{L}\\p{N}_-])`, 'iu').test(text)) return p;
   }
-  for (const part of nameParts(id.fullName).filter((p) => p.length >= 4)) {
-    const variants = opts.caseSensitiveNames
-      ? [...new Set([part, part.toUpperCase(), part[0].toUpperCase() + part.slice(1).toLowerCase()])]
-      : [part];
-    for (const v of variants) {
-      if (new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(v)}(?![\\p{L}\\p{N}_])`, opts.caseSensitiveNames ? 'u' : 'iu').test(text)) return part;
-    }
+  for (const re of namePatterns(id.fullName, !!opts.caseSensitiveNames, 4)) {
+    re.lastIndex = 0;
+    const m = re.exec(text);
+    if (m) return m[0];
   }
   return null;
 }

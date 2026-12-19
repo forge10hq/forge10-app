@@ -36,8 +36,9 @@ export type GenerateOptions = {
 function config() {
   const key = Deno.env.get('GEMINI_API_KEY');
   const model = Deno.env.get('GEMINI_TEXT_MODEL');
+  const thinkingLevel = Deno.env.get('GEMINI_THINKING_LEVEL')?.trim() || null;
   if (!key || !model) throw new AiError('not_configured', 'AI is not configured yet. Ask the Forge10 team.');
-  return { key, model };
+  return { key, model, thinkingLevel };
 }
 
 const promptCache = new Map<string, string>();
@@ -126,7 +127,7 @@ export async function generateJSON<T>(
   schema: z.ZodType<T>,
   opts: GenerateOptions,
 ): Promise<{ data: T; model: string; version: string }> {
-  const { key, model } = config();
+  const { key, model, thinkingLevel } = config();
   const system = await loadPrompt(promptName);
   const version = system.match(/prompt version: ([\w@.-]+)/)?.[1] ?? promptName;
   const responseJsonSchema = toGeminiSchema(schema);
@@ -144,7 +145,13 @@ export async function generateJSON<T>(
       result = await callGemini(model, key, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema, temperature: opts.temperature ?? 0.7 },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema,
+          temperature: opts.temperature ?? 0.7,
+          // Optional: e.g. "low" for faster answers (Gemini 3 thinkingLevel). Empty = model default.
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+        },
       });
       const parsed = schema.safeParse(JSON.parse(result.text));
       if (parsed.success) {

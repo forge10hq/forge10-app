@@ -56,6 +56,14 @@ describe('repo files vs resume text', () => {
     expect(r.text).toContain('2024 hackathon');
   });
 
+  it('REPO FILES: a lowercase name in a comment is still removed', () => {
+    const sneha = { fullName: 'Sneha Kulkarni', email: 'sneha.k@example.com', phone: '9876501234' };
+    const r = redactIdentity('// made by sneha kulkarni  sneha.k@example.com  ph 9876501234\nconst KULKARNI_MODE = 1;', sneha);
+    expect(r.text).toBe('// made by [redacted]  [redacted]  ph [redacted]\nconst [redacted]_MODE = 1;'.replace('[redacted]_MODE', 'KULKARNI_MODE'));
+    expect(leaksIdentity(r.text, sneha, { caseSensitiveNames: true })).toBeNull();
+    expect(leaksIdentity('// thanks sneha', sneha, { caseSensitiveNames: true })).toBe('sneha');
+  });
+
   it('the same URL and city survive in code but not in a resume', () => {
     const line = 'Deployed to https://slots.example.app for kitchens in Pune';
     expect(redactIdentity(line, id).text).toBe(line);

@@ -50,7 +50,8 @@ export async function checkPublicRepo(url: string): Promise<CheckResult> {
     if (!res.ok) return { ok: 'unknown', message: 'We could not check the repo right now. You can still submit; we check again during review.' };
     const info = await res.json();
     if (info.private) return { ok: false, message: 'This repo is private. Make it public so we can review it.' };
-    if (info.size === 0) return { ok: false, message: 'This repo looks empty. Push your code first.' };
+    // No "empty repo" check here: GitHub reports size 0 for minutes after a fresh push.
+    // Truly empty repos are flagged during screening instead.
     return { ok: true };
   } catch {
     return { ok: 'unknown', message: 'We could not check the repo right now. You can still submit; we check again during review.' };
