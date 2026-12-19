@@ -1,0 +1,315 @@
+@import 'tailwindcss';
+
+/* ── Design tokens: copied from the Forge10 website (~/Desktop/Forge10/src/app/globals.css).
+   The website wins over the spec's fallback values. App-only additions are marked. ── */
+@theme inline {
+  --color-paper: #f4efe6;
+  --color-paper-2: #ebe4d8;
+  --color-card: #fffdf8;
+  --color-ink: #16120f;
+  --color-body: #3f3833;
+  --color-muted: #5b534c;
+  --color-grid: #e4dcce;
+  --color-hairline: #d9d0c2;
+  --color-stone: #a39a8f;
+  --color-ember: #ff5b1f;
+  --color-ash: #a8a29e;
+  --color-smoke: #d6cfc5;
+  --color-soot: #3a332e;
+  /* app-only: ember text on light backgrounds (meets 4.5:1 on paper and card) */
+  --color-ember-ink: #b03a0a;
+  /* app-only: status tints (fills only, text stays ink) */
+  --color-ok: #cfe8c4;
+  --color-warn: #ffe0a3;
+  --color-bad: #f8c9b8;
+
+  --font-display: 'Bricolage Grotesque', 'Arrows Sans', 'Bricolage Grotesque Fallback', sans-serif;
+  --font-sans: 'Bricolage Grotesque', 'Arrows Sans', 'Bricolage Grotesque Fallback', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Arrows Mono', 'JetBrains Mono Fallback', monospace;
+  --font-wordmark: 'Space Grotesk', 'Space Grotesk Fallback', sans-serif;
+
+  --radius-chip: 4px;
+  --radius-btn: 6px;
+  --radius-card: 8px;
+  --radius-badge: 10px;
+
+  --shadow-hard-3: 3px 3px 0 #16120f;
+  --shadow-hard-4: 4px 4px 0 #16120f;
+  --shadow-hard-5: 5px 5px 0 #16120f;
+  --shadow-hard-6: 6px 6px 0 #16120f;
+  --shadow-hard-8: 8px 8px 0 #16120f;
+  --shadow-ember-8: 8px 8px 0 #ff5b1f;
+}
+
+@font-face {
+  font-family: 'Arrows Mono';
+  font-weight: 100 600;
+  src: local('Menlo-Regular'), local('Consolas'), local('DejaVuSansMono');
+  unicode-range: U+2190-21FF;
+}
+@font-face {
+  font-family: 'Arrows Mono';
+  font-weight: 601 900;
+  src: local('Menlo-Bold'), local('Consolas-Bold'), local('DejaVuSansMono-Bold');
+  unicode-range: U+2190-21FF;
+}
+@font-face {
+  font-family: 'Arrows Sans';
+  font-weight: 100 500;
+  src: local('LucidaGrande'), local('SegoeUISymbol'), local('DejaVuSans');
+  unicode-range: U+2190-21FF;
+}
+@font-face {
+  font-family: 'Arrows Sans';
+  font-weight: 501 900;
+  src: local('LucidaGrande-Bold'), local('SegoeUISymbol'), local('DejaVuSans-Bold');
+  unicode-range: U+2190-21FF;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────
+   Difference from the website: the app keeps Tailwind's border-box sizing
+   (forms and grids need it); the website reverts to content-box. */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: #f4efe6;
+  color: #16120f;
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  overflow-x: clip;
+}
+@layer base {
+  a {
+    color: inherit;
+    text-underline-offset: 4px;
+  }
+  ::selection {
+    background: #ff5b1f;
+    color: #16120f;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #16120f;
+  outline-offset: 3px;
+}
+.on-ink :focus-visible {
+  outline-color: #f4efe6;
+}
+
+/* app-only: graph-paper grid for marketing-like pages (landing, sign-in) */
+.graph-paper {
+  background-color: #f4efe6;
+  background-image:
+    linear-gradient(#e4dcce 1px, transparent 1px),
+    linear-gradient(90deg, #e4dcce 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@layer components {
+  /* ── Highlighter ─────────────────────────────────────────────────── */
+  .hl {
+    background-image: linear-gradient(transparent 56%, #ff5b1f 56%);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    padding: 0 6px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* ── Neo-brutalist press: buttons and cards (from the website) ──────
+     --sh = resting shadow offset, --shc = shadow colour. */
+  .nb,
+  .lift {
+    box-shadow: var(--sh, 0px) var(--sh, 0px) 0 var(--shc, #16120f);
+    transition:
+      transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 120ms ease;
+  }
+  .nb {
+    cursor: pointer;
+  }
+  .nb:hover {
+    text-decoration: none;
+  }
+  @media (hover: hover) {
+    .nb:not(:disabled):hover,
+    .lift:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: calc(var(--sh, 0px) + 2px) calc(var(--sh, 0px) + 2px) 0 var(--shc, #16120f);
+    }
+  }
+  .nb:not(:disabled):active {
+    transform: translate(max(var(--sh, 0px), 2px), max(var(--sh, 0px), 2px));
+    box-shadow: 0 0 0 var(--shc, #16120f);
+    transition-duration: 60ms;
+  }
+  .nb:disabled {
+    cursor: not-allowed;
+  }
+
+  /* ── Forging… dots ───────────────────────────────────────────────── */
+  .dots span {
+    animation: dot 1.4s infinite;
+  }
+  .dots span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .dots span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  /* app-only: skeleton block (flat pulse, no gradient) */
+  .skeleton {
+    background: #ebe4d8;
+    border-radius: 4px;
+    animation: pulse-flat 1.3s ease-in-out infinite;
+  }
+}
+
+@keyframes dot {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  30%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pulse-flat {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── Logo: sparks draw + flicker in, bar pulses once (from the website) ─ */
+@keyframes spark-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.2;
+  }
+  75% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes bar-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  40% {
+    transform: scale(1.18, 1.35);
+    opacity: 0.75;
+  }
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.6;
+  }
+}
+.logo-anim .logo-spark {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: spark-draw 520ms ease-out forwards;
+}
+.logo-anim .logo-spark:nth-child(1) {
+  animation-delay: 150ms;
+}
+.logo-anim .logo-spark:nth-child(2) {
+  animation-delay: 330ms;
+}
+.logo-anim .logo-spark:nth-child(3) {
+  animation-delay: 510ms;
+}
+.logo-anim .logo-bar,
+.logo-anim .logo-bar-hover {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.logo-anim .logo-bar {
+  animation: bar-pulse 500ms ease-in-out 900ms both;
+}
+@media (hover: hover) {
+  .logo-hover:hover .logo-sparks-hover {
+    animation: flicker 420ms steps(4, jump-none) 1;
+  }
+  .logo-hover:hover .logo-bar-hover {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bar-pulse 480ms ease-in-out 1;
+  }
+}
+
+/* ── Reduced motion: everything in its final state ───────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .logo-anim .logo-spark,
+  .logo-anim .logo-bar,
+  .logo-hover:hover .logo-sparks-hover,
+  .logo-hover:hover .logo-bar-hover,
+  .dots span,
+  .skeleton {
+    animation: none !important;
+  }
+  .logo-anim .logo-spark {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .dots span {
+    opacity: 1;
+  }
+  .nb,
+  .lift {
+    transition: none;
+  }
+}
+
+/* app-only: dialog + step transitions (150–300ms) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 12px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-state='open'] {
+    animation: none !important;
+  }
+}
