@@ -133,17 +133,23 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "attempts": number,"created_at": string,"id": string,"last_error": string | null,"ref_id": string,"status": Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at": string
+                    "attempts": number,"batch_id": string | null,"created_at": string,"id": string,"last_error": string | null,"ref_id": string,"role_id": string | null,"run_after": string,"started_at": string | null,"status": Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id": string,"status"?: Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at"?: string
+                    "attempts"?: number,"batch_id"?: string | null,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id": string,"role_id"?: string | null,"run_after"?: string,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"type": Database["public"]['Enums']["job_type"],"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id"?: string,"status"?: Database["public"]['Enums']["job_status"],"type"?: Database["public"]['Enums']["job_type"],"updated_at"?: string
+                    "attempts"?: number,"batch_id"?: string | null,"created_at"?: string,"id"?: string,"last_error"?: string | null,"ref_id"?: string,"role_id"?: string | null,"run_after"?: string,"started_at"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"type"?: Database["public"]['Enums']["job_type"],"updated_at"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "jobs_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"profiles": {
                   Row: {
@@ -158,6 +164,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"registrations": {
+                  Row: {
+                    "builder_id": string,"challenge_id": string,"created_at": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "builder_id": string,"challenge_id": string,"created_at"?: string,"id"?: string
+                  }
+                  Update: {
+                    "builder_id"?: string,"challenge_id"?: string,"created_at"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "registrations_builder_id_fkey"
+      columns: ["builder_id"]
+isOneToOne: false
+      referencedRelation: "builders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_challenge_id_fkey"
+      columns: ["challenge_id"]
+isOneToOne: false
+      referencedRelation: "challenges"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"roles": {
                   Row: {
@@ -179,16 +211,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"screenings": {
+                },"score_overrides": {
                   Row: {
-                    "code_scores": Json | null,"code_summary": string | null,"created_at": string,"id": string,"model": string | null,"probe_points": (string)[],"red_flags": (string)[],"resume_fit": Json | null,"strengths": (string)[],"submission_id": string,"weaknesses": (string)[]
+                    "admin_id": string,"created_at": string,"field": string,"id": string,"new_value": number,"old_value": number | null,"reason": string,"submission_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"resume_fit"?: Json | null,"strengths"?: (string)[],"submission_id": string,"weaknesses"?: (string)[]
+                    "admin_id": string,"created_at"?: string,"field": string,"id"?: string,"new_value": number,"old_value"?: number | null,"reason": string,"submission_id": string
                   }
                   Update: {
-                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"resume_fit"?: Json | null,"strengths"?: (string)[],"submission_id"?: string,"weaknesses"?: (string)[]
+                    "admin_id"?: string,"created_at"?: string,"field"?: string,"id"?: string,"new_value"?: number,"old_value"?: number | null,"reason"?: string,"submission_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "score_overrides_admin_id_fkey"
+      columns: ["admin_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "score_overrides_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"screenings": {
+                  Row: {
+                    "code_scores": Json | null,"code_summary": string | null,"created_at": string,"id": string,"model": string | null,"probe_points": (string)[],"red_flags": (string)[],"repo_manifest": Json | null,"resume_fit": Json | null,"resume_redactions": number | null,"strengths": (string)[],"submission_id": string,"updated_at": string,"weaknesses": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"repo_manifest"?: Json | null,"resume_fit"?: Json | null,"resume_redactions"?: number | null,"strengths"?: (string)[],"submission_id": string,"updated_at"?: string,"weaknesses"?: (string)[]
+                  }
+                  Update: {
+                    "code_scores"?: Json | null,"code_summary"?: string | null,"created_at"?: string,"id"?: string,"model"?: string | null,"probe_points"?: (string)[],"red_flags"?: (string)[],"repo_manifest"?: Json | null,"resume_fit"?: Json | null,"resume_redactions"?: number | null,"strengths"?: (string)[],"submission_id"?: string,"updated_at"?: string,"weaknesses"?: (string)[]
                   }
                   Relationships: [
                     {
@@ -273,8 +331,35 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"challenge_open":
+{ Args: { "p_challenge_id": string }; Returns: boolean
+                           },
+"claim_next_job":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "attempts": number,
+"batch_id": string | null,
+"created_at": string,
+"id": string,
+"last_error": string | null,
+"ref_id": string,
+"role_id": string | null,
+"run_after": string,
+"started_at": string | null,
+"status": Database["public"]['Enums']["job_status"],
+"type": Database["public"]['Enums']["job_type"],
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "jobs"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "company_can_see_submission":
 { Args: { "p_submission_id": string }; Returns: boolean
+                           },
+"company_is_public":
+{ Args: { "p_company_id": string }; Returns: boolean
                            },
 "create_profile":
 { Args: { "p_full_name"?: string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: {
@@ -290,6 +375,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"effective_code_scores":
+{ Args: { "p_submission_id": string }; Returns: Json
+                           },
+"enqueue_screening":
+{ Args: { "p_role_id": string }; Returns: Json
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -299,6 +390,23 @@ isOneToOne: false
 "is_privileged":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"override_score":
+{ Args: { "p_field": string,"p_reason": string,"p_submission_id": string,"p_value": number }; Returns: {
+              "admin_id": string,
+"created_at": string,
+"field": string,
+"id": string,
+"new_value": number,
+"old_value": number | null,
+"reason": string,
+"submission_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "score_overrides"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "owns_company":
 { Args: { "p_company_id": string }; Returns: boolean
                            },
@@ -308,14 +416,39 @@ isOneToOne: false
 "owns_submission":
 { Args: { "p_submission_id": string }; Returns: boolean
                            },
+"public_challenge":
+{ Args: { "p_id": string }; Returns: {
+              "brief_md": string,"company_about": string,"company_name": string,"company_website": string,"deadline": string,"deliverables_md": string,"id": string,"is_open": boolean,"level": string,"location_type": string,"must_have_skills": (string)[],"nice_to_have": (string)[],"role_title": string,"stack": (string)[],"starter_notes_md": string,"time_limit_hours": number,"title": string
+            }[]
+                           },
+"public_challenges":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "approved_at": string,"company_name": string,"deadline": string,"id": string,"level": string,"location_type": string,"must_have_skills": (string)[],"role_title": string,"stack": (string)[],"time_limit_hours": number,"title": string
+            }[]
+                           },
+"rescreen_submission":
+{ Args: { "p_submission_id": string }; Returns: Json
+                           },
 "role_funnel":
 { Args: { "p_role_id": string }; Returns: Json
+                           },
+"role_is_live":
+{ Args: { "p_role_id": string }; Returns: boolean
+                           },
+"role_is_public":
+{ Args: { "p_role_id": string }; Returns: boolean
                            },
 "role_published":
 { Args: { "p_role_id": string }; Returns: boolean
                            },
+"screening_progress":
+{ Args: { "p_role_id": string }; Returns: Json
+                           },
 "submission_role_id":
 { Args: { "p_submission_id": string }; Returns: string
+                           },
+"wake_worker":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            }
           }
           Enums: {
