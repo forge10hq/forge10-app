@@ -13,9 +13,9 @@ type NavLink = { href: string; label: string };
 function linksFor(role: string | undefined): NavLink[] {
   if (role === 'company') return [{ href: '/company', label: 'Roles' }, { href: '/company/new-role', label: 'New role' }];
   if (role === 'admin')
-    return [{ href: '/admin', label: 'Admin' }, { href: '/company', label: 'Company view' }, { href: '/company/new-role', label: 'New role' }];
-  if (role === 'builder') return [{ href: '/builder', label: 'My applications' }];
-  return [];
+    return [{ href: '/admin', label: 'Admin' }, { href: '/challenges', label: 'Challenges' }, { href: '/company', label: 'Company view' }];
+  if (role === 'builder') return [{ href: '/challenges', label: 'Challenges' }, { href: '/builder', label: 'My applications' }];
+  return [{ href: '/challenges', label: 'Challenges' }];
 }
 
 export function AppHeader() {
@@ -26,7 +26,7 @@ export function AppHeader() {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper">
+    <header className="relative border-b-2 border-ink bg-paper">
       <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="logo-hover flex items-center gap-2 no-underline" aria-label="Forge10 app home">
           <Logo size={34} />

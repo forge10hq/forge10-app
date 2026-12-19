@@ -503,6 +503,14 @@
       "entrypoint": "./functions/generate-challenge/index.ts",
       // prompt files are read at runtime by _shared/ai.ts
       "static_files": ["./functions/_shared/prompts/*.md"]
+    },
+    "worker": {
+      "enabled": true,
+      // called by pg_cron/pg_net with x-worker-secret, not a user JWT
+      "verify_jwt": false,
+      "import_map": "./functions/worker/deno.json",
+      "entrypoint": "./functions/worker/index.ts",
+      "static_files": ["./functions/_shared/prompts/*.md"]
     }
   }
 }

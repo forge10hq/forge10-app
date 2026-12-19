@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { supabase, friendlyDbError } from '@/lib/supabase';
 import { useMyCompany, LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -65,8 +65,8 @@ function NewRole() {
   const router = useRouter();
   const params = useSearchParams();
   const { state: company, reload } = useMyCompany();
-  const [roleId, setRoleId] = useState<string | null>(params.get('id'));
-  const [loadingRole, setLoadingRole] = useState(!!params.get('id'));
+  const [roleId, setRoleId] = useState<string | null>(uuidParam(params.get('id')));
+  const [loadingRole, setLoadingRole] = useState(!!uuidParam(params.get('id')));
   const [loadError, setLoadError] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
@@ -103,7 +103,7 @@ function NewRole() {
   }, [router]);
 
   useEffect(() => {
-    const id = params.get('id');
+    const id = uuidParam(params.get('id'));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     if (id) loadRole(id);
   }, [params, loadRole]);

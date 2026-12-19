@@ -34,8 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <MotionProvider>
           <AuthProvider>
-            <PilotBanner />
-            <AppHeader />
+            <div className="sticky top-0 z-40">
+              <PilotBanner />
+              <AppHeader />
+            </div>
             <main id="main" className="flex-1">
               {children}
             </main>

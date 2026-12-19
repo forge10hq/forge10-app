@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 import { ArrowLeft, Check, Pencil, Plus, RefreshCw, Rocket, Sparkles, Trash2 } from 'lucide-react';
 import { supabase, callFunction, friendlyDbError, type Tables } from '@/lib/supabase';
 import { LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,7 +46,7 @@ const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOStrin
 function RolePage() {
   const params = useSearchParams();
   const router = useRouter();
-  const id = params.get('id');
+  const id = uuidParam(params.get('id'));
   const autoGenerate = params.get('generate') === '1';
 
   const [role, setRole] = useState<Role | null>(null);
@@ -344,7 +344,7 @@ function DraftEditor({
   return (
     <div className="flex flex-col gap-6">
       {/* Action bar */}
-      <div className="z-30 -mx-1 flex md:sticky md:top-[68px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-paper px-4 py-3 shadow-hard-3">
+      <div className="z-30 -mx-1 flex md:sticky md:top-[104px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-paper px-4 py-3 shadow-hard-3">
         <div className="flex items-center gap-2">
           <Badge tone="warn">Draft</Badge>
           <span className="text-[14px] text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
@@ -682,7 +682,7 @@ function ApprovedChallenge({ challenge, role }: { challenge: Challenge; role: Ro
 }
 
 // ── Pipeline tab ─────────────────────────────────────────────────────────
-type Funnel = { submitted: number; screened: number; interviewed: number; shortlisted: number };
+type Funnel = { registered: number; submitted: number; screened: number; interviewed: number; shortlisted: number };
 
 function PipelineTab({ role }: { role: Role }) {
   const [funnel, setFunnel] = useState<{ status: 'loading' | 'error' | 'ready'; data?: Funnel }>({ status: 'loading' });
@@ -698,6 +698,7 @@ function PipelineTab({ role }: { role: Role }) {
 
   const currentIdx = ROLE_STEPS.indexOf(role.status);
   const tiles: { key: keyof Funnel; label: string }[] = [
+    { key: 'registered', label: 'Registered' },
     { key: 'submitted', label: 'Submitted' },
     { key: 'screened', label: 'Screened' },
     { key: 'interviewed', label: 'Interviewed' },
@@ -713,7 +714,7 @@ function PipelineTab({ role }: { role: Role }) {
         {funnel.status === 'error' ? (
           <ErrorState title="Could not load the funnel" onRetry={load} />
         ) : (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {tiles.map((t) => (
               <Card key={t.key} shadow={3} className="flex flex-col gap-1 p-4">
                 <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-muted">{t.label}</span>

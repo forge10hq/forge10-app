@@ -19,7 +19,7 @@ export type AiErrorCode = 'not_configured' | 'rate_limited' | 'invalid_output' |
 
 /** Thrown for any AI failure. `message` is safe to show users; internals stay in ai_logs. */
 export class AiError extends Error {
-  constructor(public code: AiErrorCode, message: string) {
+  constructor(public code: AiErrorCode, message: string, public retryAfterMs?: number) {
     super(message);
   }
 }
@@ -29,13 +29,27 @@ export type GenerateOptions = {
   logClient: SupabaseClient;
   /** Row this call is about (role id, submission id…), for ai_logs.ref_id. */
   refId?: string;
+  /** Lower for judging (screeners), higher for writing (challenge generator). Default 0.7. */
+  temperature?: number;
+  /** Picks the model: GEMINI_MODEL_CODE / GEMINI_MODEL_RESUME, falling back to GEMINI_TEXT_MODEL. */
+  brain?: Brain;
 };
 
-function config() {
+/** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
+export type Brain = 'challenge' | 'code' | 'resume';
+const BRAIN_MODEL_ENV: Record<Brain, string | null> = { challenge: null, code: 'GEMINI_MODEL_CODE', resume: 'GEMINI_MODEL_RESUME' };
+
+export function modelFor(brain: Brain | undefined): string | undefined {
+  const name = brain ? BRAIN_MODEL_ENV[brain] : null;
+  return (name && Deno.env.get(name)?.trim()) || Deno.env.get('GEMINI_TEXT_MODEL')?.trim() || undefined;
+}
+
+function config(brain?: Brain) {
   const key = Deno.env.get('GEMINI_API_KEY');
-  const model = Deno.env.get('GEMINI_TEXT_MODEL');
+  const model = modelFor(brain);
+  const thinkingLevel = Deno.env.get('GEMINI_THINKING_LEVEL')?.trim() || null;
   if (!key || !model) throw new AiError('not_configured', 'AI is not configured yet. Ask the Forge10 team.');
-  return { key, model };
+  return { key, model, thinkingLevel };
 }
 
 const promptCache = new Map<string, string>();
@@ -78,8 +92,8 @@ async function callGemini(model: string, key: string, body: unknown): Promise<Ge
       continue;
     }
     if (res.status === 429) {
-      await res.body?.cancel();
-      throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.');
+      const wait = retryDelayMs(await res.text()) ?? 60_000;
+      throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.', wait);
     }
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ');
@@ -124,13 +138,15 @@ export async function generateJSON<T>(
   schema: z.ZodType<T>,
   opts: GenerateOptions,
 ): Promise<{ data: T; model: string; version: string }> {
-  const { key, model } = config();
+  const { key, model, thinkingLevel } = config(opts.brain);
   const system = await loadPrompt(promptName);
   const version = system.match(/prompt version: ([\w@.-]+)/)?.[1] ?? promptName;
   const responseJsonSchema = toGeminiSchema(schema);
 
+  // Strings are sent as-is (e.g. a pre-formatted repo dump); anything else as pretty JSON.
+  const userText = typeof input === 'string' ? input : `Input JSON:\n${JSON.stringify(input, null, 2)}`;
   const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [
-    { role: 'user', parts: [{ text: `Input JSON:\n${JSON.stringify(input, null, 2)}` }] },
+    { role: 'user', parts: [{ text: userText }] },
   ];
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -140,7 +156,13 @@ export async function generateJSON<T>(
       result = await callGemini(model, key, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema, temperature: 0.7 },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema,
+          temperature: opts.temperature ?? 0.7,
+          // Optional: e.g. "low" for faster answers (Gemini 3 thinkingLevel). Empty = model default.
+          ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+        },
       });
       const parsed = schema.safeParse(JSON.parse(result.text));
       if (parsed.success) {

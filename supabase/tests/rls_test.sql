@@ -4,15 +4,25 @@ create extension if not exists pgtap with schema extensions;
 select plan(32);
 
 -- ── fixtures (rolled back at the end) ──
+-- a test-only admin, so the tests never collide with a real local admin account
+insert into public.admin_emails (email) values ('test-admin@example.com');
 insert into auth.users (id, email, aud, role) values
   ('11111111-1111-4111-8111-111111111111', 'other-co@example.com', 'authenticated', 'authenticated'),
-  ('22222222-2222-4222-8222-222222222222', 'forge10hq@gmail.com', 'authenticated', 'authenticated'),
+  ('22222222-2222-4222-8222-222222222222', 'test-admin@example.com', 'authenticated', 'authenticated'),
   ('33333333-3333-4333-8333-333333333333', 'sneaky@example.com', 'authenticated', 'authenticated');
 
 -- a draft challenge on the demo draft role (as the Edge Function would write it)
 insert into public.challenges (id, role_id, title, brief_md, deliverables_md)
 values ('44444444-4444-4444-8444-444444444444', '00000000-0000-4000-8000-00000000a002', 'Payout recon', 'Brief', '- Repo');
 update public.roles set status = 'challenge_ready' where id = '00000000-0000-4000-8000-00000000a002';
+
+-- live counts before the tests run (local data may include more than the seed, e.g. E2E test builders)
+create temp table baseline as select
+  (select count(*) from public.submissions) as submissions,
+  (select count(*) from public.submissions s join public.challenges c on c.id = s.challenge_id
+    where c.role_id = '00000000-0000-4000-8000-00000000a001') as a001_submissions,
+  (select count(*) from public.registrations where challenge_id = '00000000-0000-4000-8000-0000000c4a01') as c4a01_registrations;
+grant select on baseline to anon, authenticated;
 
 create function pg_temp.as_user(p_id uuid, p_email text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', p_email, 'role', 'authenticated')::text, true),
@@ -57,7 +67,7 @@ select pg_temp.as_user('00000000-0000-4000-8000-000000000001', 'demo-founder@exa
 select is((select count(*) from public.roles), 2::bigint, 'owner sees both own roles');
 select is((select count(*) from public.submissions), 0::bigint, 'owner sees no submissions before the shortlist is published');
 select is((select count(*) from public.screenings), 0::bigint, 'owner sees no screenings before publish');
-select is((public.role_funnel('00000000-0000-4000-8000-00000000a001') ->> 'submitted')::int, 10, 'owner sees funnel counts');
+select is((public.role_funnel('00000000-0000-4000-8000-00000000a001') ->> 'submitted')::bigint, (select a001_submissions from baseline), 'owner sees funnel counts');
 select throws_ok($$ update public.roles set status = 'live' where id = '00000000-0000-4000-8000-00000000a002' $$, '42501', null, 'owner cannot set role status directly');
 update public.challenges set title = 'Changed after approval' where role_id = '00000000-0000-4000-8000-00000000a001';
 select isnt((select title from public.challenges where role_id = '00000000-0000-4000-8000-00000000a001'), 'Changed after approval', 'owner cannot edit an approved challenge');
@@ -69,9 +79,9 @@ select is((public.approve_challenge('44444444-4444-4444-8444-444444444444', curr
 select is((select status from public.roles where id = '00000000-0000-4000-8000-00000000a002'), 'live'::public.role_status, 'approving sets the role live');
 
 -- ── admin ──
-select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'forge10hq@gmail.com');
+select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'test-admin@example.com');
 select is((public.create_profile('company')).role, 'admin'::public.user_role, 'admin email always gets the admin role');
-select is((select count(*) from public.submissions), 10::bigint, 'admin sees all submissions');
+select is((select count(*) from public.submissions), (select submissions from baseline), 'admin sees all submissions');
 
 select * from finish();
 rollback;

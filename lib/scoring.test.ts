@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overallScore, WEIGHTS } from './scoring';
+import { overallScore, preInterviewScore, WEIGHTS } from './scoring';
 
 const s = (code_quality: number, problem_solving: number, interview: number, tests_docs: number) =>
   overallScore({ code_quality, problem_solving, interview, tests_docs });
@@ -34,5 +34,14 @@ describe('overallScore', () => {
     expect(() => s(101, 0, 0, 0)).toThrow(RangeError);
     expect(() => s(-1, 0, 0, 0)).toThrow(RangeError);
     expect(() => s(Number.NaN, 0, 0, 0)).toThrow(RangeError);
+  });
+});
+
+describe('preInterviewScore', () => {
+  it('weights code parts 30/30/15 and rounds half up', () => {
+    expect(preInterviewScore({ code_quality: 90, problem_solving: 80, tests_docs: 70 })).toBe(82); // 82.0
+    expect(preInterviewScore({ code_quality: 100, problem_solving: 100, tests_docs: 100 })).toBe(100);
+    expect(preInterviewScore({ code_quality: 50, problem_solving: 50, tests_docs: 55 })).toBe(51); // 51.0
+    expect(preInterviewScore({ code_quality: 51, problem_solving: 50, tests_docs: 50 })).toBe(50); // 50.4
   });
 });

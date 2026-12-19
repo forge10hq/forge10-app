@@ -42,6 +42,35 @@ export const ChallengeInput = z.object({
 });
 export type ChallengeInput = z.infer<typeof ChallengeInput>;
 
+/** 8.2 Resume Screener: fit notes and flags only. The resume never adds points. */
+export const ResumeOutput = z.object({
+  skills_found: z.array(z.string().trim().min(1).max(60)).max(30),
+  relevant_projects: z.array(z.string().trim().min(1).max(240)).max(8),
+  fit_notes: z.string().trim().min(1).max(800),
+  flags: z.array(z.string().trim().min(1).max(240)).max(8),
+});
+export type ResumeOutput = z.infer<typeof ResumeOutput>;
+
+const score = z.int().min(0).max(100);
+
+/** 8.3 Code Screener */
+export const CodeOutput = z.object({
+  code_quality: score,
+  problem_solving: score,
+  tests_docs: score,
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((t) => t.split('\n').filter((l) => l.trim()).length <= 3, 'summary must be at most 3 lines'),
+  strengths: z.array(z.string().trim().min(1).max(300)).min(1).max(3),
+  weaknesses: z.array(z.string().trim().min(1).max(300)).min(1).max(3),
+  probe_points: z.array(z.string().trim().min(1).max(300)).min(4).max(6),
+  red_flags: z.array(z.string().trim().min(1).max(300)).max(8),
+});
+export type CodeOutput = z.infer<typeof CodeOutput>;
+
 /**
  * JSON Schema for Gemini's responseJsonSchema. Gemini accepts a subset of JSON Schema, so we drop
  * keywords it ignores or rejects; zod still enforces the full schema after the call.
