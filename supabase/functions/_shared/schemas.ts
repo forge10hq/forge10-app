@@ -120,6 +120,44 @@ export const InterviewScoreOutput = z.object({
 });
 export type InterviewScoreOutput = z.infer<typeof InterviewScoreOutput>;
 
+/** at most `n` non-empty lines */
+const maxLines = (max: number, n: number) =>
+  z.string().trim().min(3).max(max).refine((t) => t.split('\n').filter((l) => l.trim()).length <= n, `at most ${n} lines`);
+/** Report and feedback text must never carry scores (the formula owns numbers; builders never see scores). */
+const noScores = (t: string) => !/\b\d{1,3}\s*(\/\s*100|%|out of|points?\b)/i.test(t);
+
+/** 8.5 Report Writer: lines for each ranked (anonymous) candidate. */
+export const ReportOutput = z.object({
+  candidates: z
+    .array(
+      z.object({
+        id: z.string().regex(/^C\d{1,2}$/),
+        strengths: maxLines(240, 2).refine(noScores, 'no scores or numbers out of 100'),
+        watch_out: maxLines(240, 2).refine(noScores, 'no scores or numbers out of 100'),
+        ask_in_interview: maxLines(200, 2),
+        note: z.string().trim().min(3).max(110).refine((t) => !t.includes('\n'), 'one line'),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type ReportOutput = z.infer<typeof ReportOutput>;
+
+/** Builder feedback: strengths + one improvement, never scores. */
+export const FeedbackOutput = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().regex(/^S\d{1,2}$/),
+        strengths: z.array(z.string().trim().min(10).max(200).refine(noScores, 'no scores')).min(1).max(2),
+        improvement: z.string().trim().min(10).max(280).refine(noScores, 'no scores'),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type FeedbackOutput = z.infer<typeof FeedbackOutput>;
+
 /**
  * JSON Schema for Gemini's responseJsonSchema. Gemini accepts a subset of JSON Schema, so we drop
  * keywords it ignores or rejects; zod still enforces the full schema after the call.
