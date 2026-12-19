@@ -6,7 +6,6 @@ import { useAuth, homeFor } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { Button } from '@/components/ui/button';
 import { Container, Eyebrow } from '@/components/forge/bits';
-import { Logo } from '@/components/forge/Logo';
 
 const steps = ['Role intake', 'AI challenge', 'Submissions', 'AI screening', 'AI interview', 'Shortlist'];
 
@@ -22,9 +21,6 @@ export default function Home() {
           transition={{ duration: 0.25, ease: 'easeOut' }}
           className="flex max-w-[760px] flex-col gap-6"
         >
-          <div className="logo-hover w-fit">
-            <Logo size={64} animated />
-          </div>
           <Eyebrow>Forge10 app · pilot</Eyebrow>
           <h1 className="m-0 font-display text-[clamp(40px,6vw,72px)] font-extrabold leading-[0.98] tracking-[-0.035em]">
             Hire on <span className="hl">real work</span>, not resumes.

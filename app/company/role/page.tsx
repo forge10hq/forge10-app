@@ -344,7 +344,7 @@ function DraftEditor({
   return (
     <div className="flex flex-col gap-6">
       {/* Action bar */}
-      <div className="z-30 -mx-1 flex md:sticky md:top-[68px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-paper px-4 py-3 shadow-hard-3">
+      <div className="z-30 -mx-1 flex md:sticky md:top-[104px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-paper px-4 py-3 shadow-hard-3">
         <div className="flex items-center gap-2">
           <Badge tone="warn">Draft</Badge>
           <span className="text-[14px] text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>

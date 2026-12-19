@@ -26,7 +26,7 @@ export function AppHeader() {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper">
+    <header className="relative border-b-2 border-ink bg-paper">
       <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="logo-hover flex items-center gap-2 no-underline" aria-label="Forge10 app home">
           <Logo size={34} />
