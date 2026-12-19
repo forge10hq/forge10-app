@@ -111,6 +111,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"feedback": {
+                  Row: {
+                    "created_at": string,"improvement": string,"model": string | null,"released_at": string | null,"strengths": (string)[],"submission_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"improvement": string,"model"?: string | null,"released_at"?: string | null,"strengths": (string)[],"submission_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"improvement"?: string,"model"?: string | null,"released_at"?: string | null,"strengths"?: (string)[],"submission_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "feedback_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: true
+      referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"interviews": {
                   Row: {
                     "ask_in_interview": string | null,"consent_at": string | null,"created_at": string,"ended_at": string | null,"expires_at": string | null,"id": string,"integrity": NonNullable<Json>,"invited_by": string | null,"last_error": string | null,"last_event_at": string | null,"mode": Database["public"]['Enums']["interview_mode"],"model": string | null,"plan": Json | null,"question_number": number,"report": Json | null,"scored_at": string | null,"scores": Json | null,"started_at": string | null,"status": Database["public"]['Enums']["interview_status"],"submission_id": string,"summary": string | null,"token_mints": number,"transcript": NonNullable<Json>,"turn_lock_until": string | null,"turn_seq": number
@@ -265,17 +285,23 @@ isOneToOne: true
                   ]
                 },"shortlists": {
                   Row: {
-                    "funnel": NonNullable<Json>,"generated_at": string,"id": string,"published": boolean,"ranking": NonNullable<Json>,"report_md": string | null,"role_id": string
+                    "funnel": NonNullable<Json>,"generated_at": string,"id": string,"last_error": string | null,"model": string | null,"published": boolean,"published_at": string | null,"published_by": string | null,"ranking": NonNullable<Json>,"report_md": string | null,"role_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"published"?: boolean,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id": string
+                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"last_error"?: string | null,"model"?: string | null,"published"?: boolean,"published_at"?: string | null,"published_by"?: string | null,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id": string,"version"?: number
                   }
                   Update: {
-                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"published"?: boolean,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id"?: string
+                    "funnel"?: NonNullable<Json>,"generated_at"?: string,"id"?: string,"last_error"?: string | null,"model"?: string | null,"published"?: boolean,"published_at"?: string | null,"published_by"?: string | null,"ranking"?: NonNullable<Json>,"report_md"?: string | null,"role_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
+      foreignKeyName: "shortlists_published_by_fkey"
+      columns: ["published_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "shortlists_role_id_fkey"
       columns: ["role_id"]
 isOneToOne: true
@@ -340,6 +366,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"build_shortlist":
+{ Args: { "p_role_id": string }; Returns: string
+                           },
 "cancel_invite":
 { Args: { "p_interview_id": string }; Returns: undefined
                            },
@@ -367,6 +396,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"close_role":
+{ Args: { "p_role_id": string }; Returns: number
+                           },
 "company_can_see_submission":
 { Args: { "p_submission_id": string }; Returns: boolean
                            },
@@ -399,6 +431,9 @@ isOneToOne: false
 "finish_interview":
 { Args: { "p_interview_id": string,"p_reason"?: string }; Returns: Database["public"]['Enums']["interview_status"]
                            },
+"interview_flagged":
+{ Args: { "p_submission_id": string }; Returns: boolean
+                           },
 "invite_to_interview":
 { Args: { "p_submission_id": string }; Returns: string
                            },
@@ -413,6 +448,11 @@ isOneToOne: false
                            },
 "is_privileged":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"my_feedback":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "challenge_id": string,"improvement": string,"released_at": string,"strengths": (string)[],"submission_id": string
+            }[]
                            },
 "my_interviews":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -458,8 +498,14 @@ isOneToOne: false
               "approved_at": string,"company_name": string,"deadline": string,"id": string,"level": string,"location_type": string,"must_have_skills": (string)[],"role_title": string,"stack": (string)[],"time_limit_hours": number,"title": string
             }[]
                            },
+"publish_shortlist":
+{ Args: { "p_role_id": string }; Returns: number
+                           },
 "replan_interview":
 { Args: { "p_interview_id": string }; Returns: undefined
+                           },
+"report_in_progress":
+{ Args: { "p_role_id": string }; Returns: boolean
                            },
 "rescore_interview":
 { Args: { "p_interview_id": string }; Returns: undefined
@@ -499,12 +545,15 @@ isOneToOne: false
 "submission_role_id":
 { Args: { "p_submission_id": string }; Returns: string
                            },
+"unpublish_shortlist":
+{ Args: { "p_role_id": string }; Returns: undefined
+                           },
 "wake_worker":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            }
           }
           Enums: {
-            "challenge_status": "draft"|"approved","interview_mode": "voice"|"text","interview_status": "scheduled"|"in_progress"|"completed"|"abandoned","job_status": "queued"|"running"|"done"|"failed","job_type": "screen"|"score_interview"|"build_report"|"plan_interview","role_status": "draft"|"challenge_ready"|"live"|"screening"|"interviewing"|"shortlisted"|"closed","submission_status": "submitted"|"screening"|"screened"|"invited"|"interviewed"|"shortlisted"|"rejected"|"flagged","user_role": "company"|"builder"|"admin"
+            "challenge_status": "draft"|"approved","interview_mode": "voice"|"text","interview_status": "scheduled"|"in_progress"|"completed"|"abandoned","job_status": "queued"|"running"|"done"|"failed","job_type": "screen"|"score_interview"|"build_report"|"plan_interview"|"write_feedback","role_status": "draft"|"challenge_ready"|"live"|"screening"|"interviewing"|"shortlisted"|"closed","submission_status": "submitted"|"screening"|"screened"|"invited"|"interviewed"|"shortlisted"|"rejected"|"flagged","user_role": "company"|"builder"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -624,7 +673,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "challenge_status": ["draft", "approved"],"interview_mode": ["voice", "text"],"interview_status": ["scheduled", "in_progress", "completed", "abandoned"],"job_status": ["queued", "running", "done", "failed"],"job_type": ["screen", "score_interview", "build_report", "plan_interview"],"role_status": ["draft", "challenge_ready", "live", "screening", "interviewing", "shortlisted", "closed"],"submission_status": ["submitted", "screening", "screened", "invited", "interviewed", "shortlisted", "rejected", "flagged"],"user_role": ["company", "builder", "admin"]
+            "challenge_status": ["draft", "approved"],"interview_mode": ["voice", "text"],"interview_status": ["scheduled", "in_progress", "completed", "abandoned"],"job_status": ["queued", "running", "done", "failed"],"job_type": ["screen", "score_interview", "build_report", "plan_interview", "write_feedback"],"role_status": ["draft", "challenge_ready", "live", "screening", "interviewing", "shortlisted", "closed"],"submission_status": ["submitted", "screening", "screened", "invited", "interviewed", "shortlisted", "rejected", "flagged"],"user_role": ["company", "builder", "admin"]
           }
         }
 } as const
