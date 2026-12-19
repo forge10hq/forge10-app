@@ -6,7 +6,8 @@ import { motion } from 'motion/react';
 import { ArrowLeft, Check, CheckCircle2, Clock, FileText, FolderGit2, Mic, Pencil, Upload } from 'lucide-react';
 import { supabase, friendlyDbError, type Tables } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { builderStatus, checkPublicRepo, MAX_RESUME_BYTES, normaliseRepoUrl, openInterview, useBuilder, type CheckResult, type OpenInterview } from '@/lib/builder';
+import { builderStatus, checkPublicRepo, MAX_RESUME_BYTES, normaliseRepoUrl, openInterview, useBuilder, type CheckResult, type MyFeedback, type OpenInterview } from '@/lib/builder';
+import { FeedbackCard } from '@/components/forge/FeedbackCard';
 import { LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
 import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -270,6 +271,17 @@ function ChallengeInner() {
 function SubmissionCard({ sub, challengeId, canEdit, onEdit }: { sub: Submission; challengeId: string; canEdit: boolean; onEdit: () => void }) {
   const st = builderStatus(sub.status);
   const [invite, setInvite] = useState<OpenInterview | null>(null);
+  const [feedback, setFeedback] = useState<MyFeedback | null>(null);
+  useEffect(() => {
+    if (!['shortlisted', 'rejected', 'interviewed', 'screened', 'flagged'].includes(sub.status)) return;
+    let live = true;
+    supabase()
+      .rpc('my_feedback')
+      .then(({ data }) => live && setFeedback(((data ?? []) as MyFeedback[]).find((f) => f.submission_id === sub.id) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [sub.id, sub.status]);
   useEffect(() => {
     if (sub.status !== 'invited') return;
     let live = true;
@@ -286,7 +298,7 @@ function SubmissionCard({ sub, challengeId, canEdit, onEdit }: { sub: Submission
         <Eyebrow>Your submission</Eyebrow>
         <Badge tone={st.tone}>{st.label}</Badge>
       </div>
-      <p className="m-0 text-[16px] leading-[1.5]">{st.body}</p>
+      <p className="m-0 text-[16px] leading-[1.5]">{feedback ? 'This role is closed. Thank you for building. Your feedback is below.' : st.body}</p>
       <dl className="m-0 flex flex-col gap-2 text-[15px]">
         <div className="flex min-w-0 items-center gap-2">
           <dt className="sr-only">Repository</dt>
@@ -313,6 +325,7 @@ function SubmissionCard({ sub, challengeId, canEdit, onEdit }: { sub: Submission
           </Link>
         </Button>
       )}
+      {feedback && <FeedbackCard feedback={feedback} />}
       {canEdit && (
         <Button variant="secondary" size="sm" className="self-start" onClick={onEdit}>
           <Pencil aria-hidden="true" /> Edit submission

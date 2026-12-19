@@ -89,9 +89,12 @@ export function builderStatus(status: Enums<'submission_status'> | 'registered')
     case 'shortlisted':
       return { label: 'Shortlisted', body: 'You made the shortlist. The company will be in touch.', tone: 'ok' };
     case 'rejected':
-      return { label: 'Closed', body: 'Not selected this time. Your feedback arrives when the role closes.', tone: 'muted' };
+      return { label: 'Closed', body: 'Not selected this time. Your feedback appears here when the role closes.', tone: 'muted' };
   }
 }
+
+/** A builder's own feedback (my_feedback RPC): released only after the role closes, never scores. */
+export type MyFeedback = { submission_id: string; challenge_id: string; strengths: string[]; improvement: string; released_at: string | null };
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 

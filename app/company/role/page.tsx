@@ -22,6 +22,7 @@ import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 import { EmptyState, ErrorState, Forging, PageSkeleton } from '@/components/forge/states';
 import { Markdown } from '@/components/forge/Markdown';
 import { RoleStatusChip, ROLE_STEPS, roleStatusLabel } from '@/components/forge/StatusChip';
+import { ShortlistReport, type ShortlistData } from '@/components/forge/ShortlistReport';
 
 type Role = Tables<'roles'>;
 type Challenge = Tables<'challenges'>;
@@ -179,10 +180,7 @@ function RolePage() {
           <PipelineTab role={role} />
         </TabsContent>
         <TabsContent value="shortlist">
-          <EmptyState
-            title="Your shortlist appears here"
-            body="Once builders have submitted, been screened and interviewed, Forge10 publishes a ranked top 10 with code, interview transcripts and a score breakdown for each person."
-          />
+          <ShortlistTab role={role} challenge={challenge} />
         </TabsContent>
       </Tabs>
     </div>
@@ -681,8 +679,39 @@ function ApprovedChallenge({ challenge, role }: { challenge: Challenge; role: Ro
   );
 }
 
+// ── Shortlist tab ────────────────────────────────────────────────────────
+function ShortlistTab({ role, challenge }: { role: Role; challenge: Challenge | null }) {
+  const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; list?: ShortlistData | null; company?: string }>({ status: 'loading' });
+  const load = useCallback(async () => {
+    setState({ status: 'loading' });
+    const sb = supabase();
+    // RLS returns the row only once Forge10 has published it.
+    const [list, company] = await Promise.all([
+      sb.from('shortlists').select('funnel, ranking, generated_at, published, published_at').eq('role_id', role.id).maybeSingle(),
+      sb.from('companies').select('name').eq('id', role.company_id).maybeSingle(),
+    ]);
+    if (list.error || company.error) return setState({ status: 'error' });
+    setState({ status: 'ready', list: list.data as unknown as ShortlistData | null, company: company.data?.name ?? '' });
+  }, [role.id, role.company_id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    load();
+  }, [load]);
+
+  if (state.status === 'loading') return <PageSkeleton cards={3} />;
+  if (state.status === 'error') return <ErrorState title="Could not load the shortlist" onRetry={load} />;
+  if (!state.list?.published || !state.list.ranking.length)
+    return (
+      <EmptyState
+        title="Your shortlist appears here"
+        body="Once builders have submitted, been screened and interviewed, Forge10 publishes a ranked top 10 with code, interview transcripts and a score breakdown for each person."
+      />
+    );
+  return <ShortlistReport roleTitle={role.title} companyName={state.company ?? ''} challenge={challenge} shortlist={state.list} />;
+}
+
 // ── Pipeline tab ─────────────────────────────────────────────────────────
-type Funnel = { registered: number; submitted: number; screened: number; invited: number; interviewed: number; shortlisted: number };
+type Funnel = { registered: number; submitted: number; screened: number; invited: number; interviewed: number; shortlisted: number; flagged: number };
 
 function PipelineTab({ role }: { role: Role }) {
   const [funnel, setFunnel] = useState<{ status: 'loading' | 'error' | 'ready'; data?: Funnel }>({ status: 'loading' });
@@ -704,6 +733,7 @@ function PipelineTab({ role }: { role: Role }) {
     { key: 'invited', label: 'Invited' },
     { key: 'interviewed', label: 'Interviewed' },
     { key: 'shortlisted', label: 'Shortlisted' },
+    { key: 'flagged', label: 'Couldn’t explain own code' },
   ];
 
   return (
@@ -715,10 +745,10 @@ function PipelineTab({ role }: { role: Role }) {
         {funnel.status === 'error' ? (
           <ErrorState title="Could not load the funnel" onRetry={load} />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {tiles.map((t) => (
               <Card key={t.key} shadow={3} className="flex flex-col gap-1 p-4">
-                <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-muted">{t.label}</span>
+                <span className="font-mono text-[12px] font-bold uppercase leading-tight tracking-[0.04em] text-muted">{t.label}</span>
                 {funnel.status === 'loading' ? (
                   <Skeleton className="my-1 h-9 w-14" />
                 ) : (
@@ -728,7 +758,7 @@ function PipelineTab({ role }: { role: Role }) {
             ))}
           </div>
         )}
-        <p className="m-0 text-[14px] text-muted">You see counts only until your shortlist is published. Candidate details arrive with the shortlist.</p>
+        <p className="m-0 text-[14px] text-muted">You see counts only until your shortlist is published. Then the Shortlist tab shows the ranked candidates, their code and interview transcripts.</p>
       </section>
 
       <section aria-labelledby="timeline-h" className="flex flex-col gap-4">

@@ -257,6 +257,9 @@ function ScreeningInner() {
         <div className="flex min-w-0 flex-col gap-2">
           <Eyebrow>Screening · {role.data.company}</Eyebrow>
           <PageTitle>{role.data.title}</PageTitle>
+          <Link href={`/admin/shortlist?role=${role.data.id}`} className="w-fit font-mono text-[13px] font-bold underline">
+            Shortlist report
+          </Link>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {invitable > 0 && (

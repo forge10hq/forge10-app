@@ -40,7 +40,7 @@ function Admin() {
       <div className="flex flex-col gap-2">
         <Eyebrow>Forge10 admin</Eyebrow>
         <PageTitle>All roles</PageTitle>
-        <p className="m-0 text-[15px] text-muted">Open Screening on a live role to run the AI screeners. Invites and publishing arrive in Weeks 3–4.</p>
+        <p className="m-0 text-[15px] text-muted">Screening runs the AI screeners and sends interview invites. Shortlist builds the report, publishes it to the company and closes the role.</p>
       </div>
 
       {state.roles.length === 0 ? (
@@ -53,7 +53,7 @@ function Admin() {
               <TableHead>Company</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
-              <TableHead className="text-right">Screening</TableHead>
+              <TableHead className="text-right">Open</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -71,9 +71,14 @@ function Admin() {
                 <TableCell className="font-mono text-[13px]">{formatDate(r.created_at)}</TableCell>
                 <TableCell className="text-right">
                   {['live', 'screening', 'interviewing', 'shortlisted', 'closed'].includes(r.status) ? (
-                    <Link href={`/admin/screening?role=${r.id}`} className="font-bold underline">
-                      Screening
-                    </Link>
+                    <span className="inline-flex flex-wrap justify-end gap-x-3">
+                      <Link href={`/admin/screening?role=${r.id}`} className="font-bold underline">
+                        Screening
+                      </Link>
+                      <Link href={`/admin/shortlist?role=${r.id}`} className="font-bold underline">
+                        Shortlist
+                      </Link>
+                    </span>
                   ) : (
                     <span className="text-muted">—</span>
                   )}
@@ -88,6 +93,9 @@ function Admin() {
         <h2 id="logs-h" className="m-0 font-display text-[24px] font-extrabold tracking-[-0.02em]">
           Recent AI calls
         </h2>
+        <Link href="/admin/prompts" className="w-fit font-mono text-[13px] font-bold underline">
+          All AI calls, prompts and error rates
+        </Link>
         {state.logs.length === 0 ? (
           <EmptyState title="No AI calls yet" body="Every AI call is logged here with model, tokens and latency." />
         ) : (

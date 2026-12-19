@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { MessageSquareQuote, RotateCw, Send, XCircle } from 'lucide-react';
+import { RotateCw, Send, XCircle } from 'lucide-react';
 import { friendlyDbError, supabase } from '@/lib/supabase';
-import { integrityNotes, type Integrity } from '@/lib/interview/integrity';
-import { quoteMatches } from '@/lib/interview/transcript';
+import type { Integrity } from '@/lib/interview/integrity';
+import { EvidenceList, IntegrityBox, Transcript } from './InterviewEvidence';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -119,7 +119,6 @@ export function InterviewReport({
 
   const d = full.data;
   const evidence = d?.report?.evidence ?? [];
-  const notes = integrityNotes(d?.integrity);
 
   return (
     <div className="flex flex-col gap-5">
@@ -187,22 +186,7 @@ export function InterviewReport({
               {d.ask_in_interview}
             </p>
           )}
-          {evidence.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h3 className="m-0 font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-ember-ink">Evidence (quoted from the transcript)</h3>
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {evidence.map((e, i) => (
-                  <li key={i} className="rounded-btn border-2 border-hairline p-3 text-[15px]">
-                    <q className="font-bold">{e.quote}</q>
-                    <p className="m-0 mt-1 text-body">{e.why}</p>
-                  </li>
-                ))}
-              </ul>
-              {!!d.report?.dropped_quotes && (
-                <p className="m-0 font-mono text-[11px] text-muted">{d.report.dropped_quotes} quote(s) from the AI were not found in the transcript and were removed.</p>
-              )}
-            </section>
-          )}
+          <EvidenceList evidence={evidence} dropped={d.report?.dropped_quotes} />
           {!!d.report?.concerns.length && (
             <section className="flex flex-col gap-2">
               <h3 className="m-0 font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-ember-ink">Concerns</h3>
@@ -217,45 +201,9 @@ export function InterviewReport({
       )}
       {summary.status === 'completed' && d && !d.scores && !d.last_error && <p className="m-0 text-[15px] text-muted">Scoring in progress…</p>}
 
-      {d && (notes.length > 0 || d.report?.talk_ratio != null) && (
-        <section className="flex flex-col gap-2 rounded-card border-2 border-dashed border-stone p-4">
-          <h3 className="m-0 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Integrity signals · context, not a verdict</h3>
-          <ul className="m-0 flex flex-col gap-1 pl-5 text-[14px] leading-[1.5]">
-            {d.report?.talk_ratio != null && <li>Candidate spoke {Math.round(d.report.talk_ratio * 100)}% of the words (target 70%+).</li>}
-            {notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {d && <IntegrityBox integrity={d.integrity} talkRatio={d.report?.talk_ratio} />}
 
-      {d && d.transcript.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h3 className="m-0 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Transcript</h3>
-          <ol className="m-0 flex max-h-[420px] list-none flex-col gap-3 overflow-auto rounded-btn border-2 border-hairline p-3">
-            {d.transcript.map((t) => {
-              const hit = t.role === 'candidate' && evidence.some((e) => quoteMatches(e.quote, t.text));
-              return (
-                <li key={t.seq} className={cn('flex flex-col gap-0.5 pl-3', hit ? 'border-l-4 border-ember bg-ember/10 py-1' : 'border-l-4 border-transparent')}>
-                  <span className={cn('font-mono text-[11px] font-bold uppercase tracking-[0.06em]', t.role === 'candidate' ? 'text-ember-ink' : 'text-muted')}>
-                    {t.role === 'candidate' ? 'Candidate' : `Interviewer${t.q ? ` · Q${t.q}` : ''}`}
-                    {hit && (
-                      <span className="ml-2 inline-flex items-center gap-1 normal-case">
-                        <MessageSquareQuote className="size-3" aria-hidden="true" /> evidence
-                      </span>
-                    )}
-                  </span>
-                  <p className="m-0 text-[15px] leading-[1.5]">{t.text}</p>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="m-0 font-mono text-[11px] text-muted">
-            {d.mode === 'voice' ? 'Voice transcript from speech-to-text; reported by the candidate’s browser.' : 'Text transcript written by the server.'}
-            {d.report ? ` · ${d.report.redactions} personal details redacted before scoring` : ''}
-          </p>
-        </section>
-      )}
+      {d && <Transcript turns={d.transcript} evidence={evidence} mode={d.mode} redactions={d.report?.redactions} />}
 
       {d?.plan?.questions?.length ? (
         <details className="rounded-btn border-2 border-hairline p-3">
