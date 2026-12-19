@@ -6,7 +6,7 @@ import { motion } from 'motion/react';
 import { ArrowLeft, Check, Pencil, Plus, RefreshCw, Rocket, Sparkles, Trash2 } from 'lucide-react';
 import { supabase, callFunction, friendlyDbError, type Tables } from '@/lib/supabase';
 import { LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,7 +46,7 @@ const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOStrin
 function RolePage() {
   const params = useSearchParams();
   const router = useRouter();
-  const id = params.get('id');
+  const id = uuidParam(params.get('id'));
   const autoGenerate = params.get('generate') === '1';
 
   const [role, setRole] = useState<Role | null>(null);

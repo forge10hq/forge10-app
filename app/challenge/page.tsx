@@ -8,7 +8,7 @@ import { supabase, friendlyDbError, type Tables } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { builderStatus, checkPublicRepo, MAX_RESUME_BYTES, normaliseRepoUrl, useBuilder, type CheckResult } from '@/lib/builder';
 import { LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -48,7 +48,7 @@ const RULES = [
 ];
 
 function ChallengeInner() {
-  const id = useSearchParams().get('id');
+  const id = uuidParam(useSearchParams().get('id'));
   const { session, profile, loading: authLoading } = useAuth();
   const { state: builder } = useBuilder();
   const [ch, setCh] = useState<{ status: 'loading' | 'error' | 'missing' | 'ready'; data?: Challenge }>({ status: 'loading' });

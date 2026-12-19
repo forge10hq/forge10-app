@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, ExternalLink, FileText, Play, RotateCw } from 'lucide-react';
 import { supabase, friendlyDbError, type Enums, type Tables } from '@/lib/supabase';
 import { preInterviewScore } from '@/lib/scoring';
-import { formatDate } from '@/lib/utils';
+import { formatDate, uuidParam } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,7 +99,7 @@ const STATUS_TONE: Record<Enums<'submission_status'>, 'neutral' | 'ink' | 'ember
 };
 
 function ScreeningInner() {
-  const roleId = useSearchParams().get('role');
+  const roleId = uuidParam(useSearchParams().get('role'));
   const [role, setRole] = useState<{ status: 'loading' | 'error' | 'missing' | 'ready'; data?: RoleInfo }>({ status: 'loading' });
   const [rows, setRows] = useState<{ status: 'loading' | 'error' | 'ready'; data: Row[] }>({ status: 'loading', data: [] });
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -466,14 +466,14 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
         <p className="m-0 text-[15px] text-muted">{row.status === 'screening' ? 'Being screened right now…' : 'Not screened yet.'}</p>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {FIELDS.map((f) => (
-              <div key={f.key} className="flex flex-col gap-1 rounded-btn border-2 border-ink p-3">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.04em] text-muted">{f.label}</span>
-                <span className="font-display text-[28px] font-extrabold tabular-nums">
+              <div key={f.key} className="flex min-w-0 flex-col gap-1 rounded-btn border-2 border-ink p-2 sm:p-3">
+                <span className="font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.04em] text-muted sm:text-[11px]">{f.label}</span>
+                <span className="font-display text-[24px] font-extrabold tabular-nums sm:text-[28px]">
                   {row.effective[f.key] ?? '—'}
                   {row.overridden.has(f.key) && (
-                    <span className="ml-2 align-middle font-mono text-[11px] text-ember-ink">AI said {s.code_scores?.[f.key] ?? '—'}</span>
+                    <span className="block font-mono text-[11px] text-ember-ink sm:ml-2 sm:inline sm:align-middle">AI said {s.code_scores?.[f.key] ?? '—'}</span>
                   )}
                 </span>
               </div>
