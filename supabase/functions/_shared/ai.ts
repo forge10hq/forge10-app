@@ -19,7 +19,7 @@ export type AiErrorCode = 'not_configured' | 'rate_limited' | 'invalid_output' |
 
 /** Thrown for any AI failure. `message` is safe to show users; internals stay in ai_logs. */
 export class AiError extends Error {
-  constructor(public code: AiErrorCode, message: string) {
+  constructor(public code: AiErrorCode, message: string, public retryAfterMs?: number) {
     super(message);
   }
 }
@@ -29,6 +29,8 @@ export type GenerateOptions = {
   logClient: SupabaseClient;
   /** Row this call is about (role id, submission id…), for ai_logs.ref_id. */
   refId?: string;
+  /** Lower for judging (screeners), higher for writing (challenge generator). Default 0.7. */
+  temperature?: number;
 };
 
 function config() {
@@ -78,8 +80,8 @@ async function callGemini(model: string, key: string, body: unknown): Promise<Ge
       continue;
     }
     if (res.status === 429) {
-      await res.body?.cancel();
-      throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.');
+      const wait = retryDelayMs(await res.text()) ?? 60_000;
+      throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.', wait);
     }
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ');
@@ -129,8 +131,10 @@ export async function generateJSON<T>(
   const version = system.match(/prompt version: ([\w@.-]+)/)?.[1] ?? promptName;
   const responseJsonSchema = toGeminiSchema(schema);
 
+  // Strings are sent as-is (e.g. a pre-formatted repo dump); anything else as pretty JSON.
+  const userText = typeof input === 'string' ? input : `Input JSON:\n${JSON.stringify(input, null, 2)}`;
   const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [
-    { role: 'user', parts: [{ text: `Input JSON:\n${JSON.stringify(input, null, 2)}` }] },
+    { role: 'user', parts: [{ text: userText }] },
   ];
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -140,7 +144,7 @@ export async function generateJSON<T>(
       result = await callGemini(model, key, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema, temperature: 0.7 },
+        generationConfig: { responseMimeType: 'application/json', responseJsonSchema, temperature: opts.temperature ?? 0.7 },
       });
       const parsed = schema.safeParse(JSON.parse(result.text));
       if (parsed.success) {
