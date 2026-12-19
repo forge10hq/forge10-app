@@ -242,7 +242,7 @@ function ScreeningInner() {
 
   if (role.status === 'loading') return <PageSkeleton cards={2} />;
   if (role.status === 'error') return <ErrorState title="Could not load this role" onRetry={loadRole} />;
-  if (role.status === 'missing' || !role.data) return <EmptyState title="Role not found" body="Pick a role from the admin page." />;
+  if (role.status === 'missing' || !role.data) return <EmptyState as="h1" title="Role not found" body="Pick a role from the admin page." />;
 
   const p = progress;
   const finished = p ? p.done + p.failed : 0;

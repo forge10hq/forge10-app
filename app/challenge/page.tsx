@@ -107,6 +107,7 @@ function ChallengeInner() {
   if (ch.status === 'missing' || !ch.data)
     return (
       <EmptyState
+        as="h1"
         title="Challenge not found"
         body="It may have closed, or the link is wrong."
         action={

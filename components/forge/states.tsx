@@ -10,15 +10,18 @@ export function EmptyState({
   body,
   action,
   className,
+  as: Heading = 'h2',
 }: {
   title: string;
   body?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
+  /** h1 when the empty state is the whole page (not found) */
+  as?: 'h1' | 'h2';
 }) {
   return (
     <div className={cn('flex flex-col items-start gap-3 rounded-card border-2 border-dashed border-stone bg-card/60 p-6 sm:p-8', className)}>
-      <h2 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">{title}</h2>
+      <Heading className="m-0 font-display text-[22px] font-extrabold tracking-[-0.02em]">{title}</Heading>
       {body && <div className="max-w-[56ch] text-[15px] leading-[1.55] text-body">{body}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>

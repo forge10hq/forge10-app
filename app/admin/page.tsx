@@ -71,11 +71,11 @@ function Admin() {
                 <TableCell className="font-mono text-[13px]">{formatDate(r.created_at)}</TableCell>
                 <TableCell className="text-right">
                   {['live', 'screening', 'interviewing', 'shortlisted', 'closed'].includes(r.status) ? (
-                    <span className="inline-flex flex-wrap justify-end gap-x-3">
-                      <Link href={`/admin/screening?role=${r.id}`} className="font-bold underline">
+                    <span className="inline-flex flex-wrap justify-end gap-x-2">
+                      <Link href={`/admin/screening?role=${r.id}`} className="inline-flex min-h-11 items-center px-1 font-bold underline">
                         Screening
                       </Link>
-                      <Link href={`/admin/shortlist?role=${r.id}`} className="font-bold underline">
+                      <Link href={`/admin/shortlist?role=${r.id}`} className="inline-flex min-h-11 items-center px-1 font-bold underline">
                         Shortlist
                       </Link>
                     </span>

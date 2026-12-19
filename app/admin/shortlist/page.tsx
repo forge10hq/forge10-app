@@ -113,7 +113,7 @@ function AdminShortlist() {
 
   if (state.status === 'loading') return <PageSkeleton cards={3} />;
   if (state.status === 'error') return <ErrorState title="Could not load this shortlist" onRetry={load} />;
-  if (state.status === 'missing' || !state.role) return <EmptyState title="Role not found" body="Pick a role from the admin page." />;
+  if (state.status === 'missing' || !state.role) return <EmptyState as="h1" title="Role not found" body="Pick a role from the admin page." />;
 
   const role = state.role;
   const closed = role.status === 'closed';

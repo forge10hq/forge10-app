@@ -6,6 +6,7 @@ export default function NotFound() {
   return (
     <Container className="py-16">
       <EmptyState
+        as="h1"
         title="Page not found"
         body="This page does not exist, or the link is old."
         action={

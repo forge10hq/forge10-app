@@ -121,6 +121,7 @@ function RolePage() {
   if (status === 'missing' || !role)
     return (
       <EmptyState
+        as="h1"
         title="Role not found"
         body="It may have been deleted, or it belongs to another account."
         action={
