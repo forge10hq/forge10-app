@@ -30,10 +30,31 @@ Edge Function secrets go in `supabase/functions/.env` (gitignored, never commit)
 GEMINI_API_KEY=<from Google AI Studio>
 GEMINI_TEXT_MODEL=gemini-3.8-flash
 GEMINI_LIVE_MODEL=
-GITHUB_TOKEN=
+GEMINI_THINKING_LEVEL=low            # optional; faster screening. Empty = model default
+GITHUB_TOKEN=                        # fine-grained, "Public repositories (read-only)"
 AI_TIER=free
 ADMIN_EMAILS=forge10hq@gmail.com
+WORKER_SECRET=<openssl rand -hex 32> # shared with the database, see below
 ```
+
+### Screening worker (Week 2)
+
+Screening runs through a `jobs` queue. A `worker` Edge Function takes one job at a time; the database
+wakes it every minute (pg_cron) and right after **Run screening**. Tell the database where the worker is,
+once per environment. The values go into Supabase Vault, never into git:
+
+```bash
+# worker served locally by Deno on port 8788 (see "Edge Functions without Docker access" below)
+docker exec -i supabase_db_forge10-app psql -U postgres -d postgres \
+  -v worker_url='http://host.docker.internal:8788' -v worker_secret="$WORKER_SECRET" \
+  < supabase/setup/worker_cron.sql
+```
+
+With the edge-runtime container working, use `worker_url='http://kong:8000/functions/v1/worker'` instead.
+
+**Free-tier limit:** `gemini-3.8-flash` allows **20 requests per day** per project on the free tier, and a
+submission needs 2 (code + resume). When the limit is hit the queue waits and retries every 15 minutes
+without spending retry attempts; the admin page says so.
 
 Then:
 
@@ -50,6 +71,15 @@ blocking Docker from the Desktop folder. Fix: System Settings → Privacy & Secu
 Docker → turn on **Desktop Folder** (or give Docker Full Disk Access), then restart Docker Desktop.
 Until then, `npx supabase start -x edge-runtime,studio` runs everything except Edge Functions and Studio.
 
+**Edge Functions without Docker access:** serve one with Deno directly, using the same env file plus the
+local API keys from `npx supabase status -o env`:
+
+```bash
+cd supabase/functions/worker
+set -a; . ../.env; set +a   # plus SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY etc. from `supabase status -o env`
+deno serve --port 8788 --allow-net --allow-env --allow-read --config deno.json index.ts
+```
+
 ## Demo data (local only)
 
 `supabase/seed.sql` loads fictional data on `npm run db:reset`:
@@ -58,20 +88,25 @@ Until then, `npx supabase start -x edge-runtime,studio` runs everything except E
 - 10 fictional builders (Ananya R. … Harsh V.) with screened and interviewed submissions.
 - Admin: any email in the `admin_emails` table (`forge10hq@gmail.com`). Sign in with it to see `/admin`.
 
+Week 2 test fixtures (public, fictional): `github.com/forge10hq/forge10-test-slot-booker-{great,average,weak,template,wrong}`.
+Sign up as a builder with any `*@example.com` address, submit one of them on `/challenge?id=00000000-0000-4000-8000-0000000c4a01`,
+then run screening from `/admin` → **Screening**.
+
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Next.js dev server |
 | `npm run check` | typecheck + lint + unit tests + static build |
-| `npm run test` | unit tests (scoring, schema helpers) |
+| `npm run test` | unit tests (scoring, schemas, redaction, GitHub file selection, backoff) |
 | `npm run test:db` | RLS tests in `supabase/tests` (pgTAP) |
 | `npm run db:reset` | re-apply migrations + seed |
 | `npm run db:types` | regenerate `lib/database.types.ts` after a migration |
 | `npm run functions:serve` | serve Edge Functions locally with `supabase/functions/.env` |
 
 If Docker cannot mount the project folder, run the DB tests with
-`docker exec -i supabase_db_forge10-app psql -U postgres -d postgres < supabase/tests/rls_test.sql`.
+`docker exec -i supabase_db_forge10-app psql -U postgres -d postgres < supabase/tests/rls_test.sql`
+(and the same for `week2_test.sql`).
 
 ## Layout
 
@@ -90,5 +125,9 @@ supabase/tests/       pgTAP RLS tests
 - Secrets live only in `supabase/functions/.env` (local) and `supabase secrets set` (hosted). Never in the frontend.
 - Model IDs come from env vars. All AI output is validated with zod, retried once on bad JSON, and logged to `ai_logs`.
 - No prompt ever receives college, name, gender or city. The resume never adds points.
+- Redaction (`_shared/redact.ts`): repo files lose only the builder's own identity (name, GitHub handle, email,
+  phone, college), so code meaning is kept; resume text also loses every email, phone, link and Indian place.
+  A last check refuses to send a prompt that still contains identity.
+- Candidate code is read, never run.
 - `AI_TIER=free` shows the Pilot / test mode banner: use test data or consenting pilot participants only.
 - Feature branches, small commits, never force-push `main`, ask before deploying.
