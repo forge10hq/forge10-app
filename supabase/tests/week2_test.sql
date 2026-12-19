@@ -5,14 +5,24 @@ create extension if not exists pgtap with schema extensions;
 select plan(34);
 
 -- fixtures
+-- a test-only admin, so the tests never collide with a real local admin account
+insert into public.admin_emails (email) values ('test-admin@example.com');
 insert into auth.users (id, email, aud, role) values
   ('55555555-5555-4555-8555-555555555555', 'new-builder@example.com', 'authenticated', 'authenticated'),
-  ('22222222-2222-4222-8222-222222222222', 'forge10hq@gmail.com', 'authenticated', 'authenticated');
+  ('22222222-2222-4222-8222-222222222222', 'test-admin@example.com', 'authenticated', 'authenticated');
 insert into public.profiles (id, role, email) values
   ('55555555-5555-4555-8555-555555555555', 'builder', 'new-builder@example.com'),
-  ('22222222-2222-4222-8222-222222222222', 'admin', 'forge10hq@gmail.com');
+  ('22222222-2222-4222-8222-222222222222', 'admin', 'test-admin@example.com');
 insert into public.builders (id, full_name, github_username) values
   ('55555555-5555-4555-8555-555555555555', 'New Builder', 'new-builder-demo');
+
+-- live counts before the tests run (local data may include more than the seed, e.g. E2E test builders)
+create temp table baseline as select
+  (select count(*) from public.submissions) as submissions,
+  (select count(*) from public.submissions s join public.challenges c on c.id = s.challenge_id
+    where c.role_id = '00000000-0000-4000-8000-00000000a001') as a001_submissions,
+  (select count(*) from public.registrations where challenge_id = '00000000-0000-4000-8000-0000000c4a01') as c4a01_registrations;
+grant select on baseline to anon, authenticated;
 
 create function pg_temp.as_user(p_id uuid, p_email text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_id, 'email', p_email, 'role', 'authenticated')::text, true),
@@ -74,12 +84,12 @@ select throws_ok($$ insert into storage.objects (bucket_id, name, owner) values 
 
 -- ── company owner: counts only, now with registered ──
 select pg_temp.as_user('00000000-0000-4000-8000-000000000001', 'demo-founder@example.com');
-select is((public.role_funnel('00000000-0000-4000-8000-00000000a001') ->> 'registered')::int, 1, 'funnel counts registrations');
+select is((public.role_funnel('00000000-0000-4000-8000-00000000a001') ->> 'registered')::bigint, (select c4a01_registrations + 1 from baseline), 'funnel counts registrations (+1 made in this test)');
 select is((select count(*) from public.registrations), 0::bigint, 'company cannot list registrations');
 select throws_ok($$ select public.enqueue_screening('00000000-0000-4000-8000-00000000a001') $$, '42501', null, 'company cannot enqueue screening');
 
 -- ── admin: queue, progress, overrides ──
-select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'forge10hq@gmail.com');
+select pg_temp.as_user('22222222-2222-4222-8222-222222222222', 'test-admin@example.com');
 select is((public.enqueue_screening('00000000-0000-4000-8000-00000000a001') ->> 'queued')::int, 1, 'admin enqueues only submitted submissions');
 select is((select status from public.submissions where id = '66666666-6666-4666-8666-666666666666'), 'screening'::public.submission_status, 'queued submission moves to screening');
 select is((public.screening_progress('00000000-0000-4000-8000-00000000a001') ->> 'queued')::int, 1, 'progress shows the queued job');
