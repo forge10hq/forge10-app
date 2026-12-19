@@ -195,32 +195,8 @@ export async function fetchRepo(repoUrl: string): Promise<RepoSnapshot> {
   const tree = await treeRes.json();
   const { selected, skipped } = selectFiles(tree.tree ?? []);
 
-  const files: RepoFile[] = [];
-  const queue = [...selected];
-  const decoder = new TextDecoder('utf-8', { fatal: false });
-  async function worker() {
-    while (queue.length) {
-      const f = queue.shift()!;
-      const url = `https://raw.githubusercontent.com/${o}/${r}/${sha}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
-      try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-        if (!res.ok) {
-          await res.body?.cancel();
-          skipped.push({ path: f.path, reason: `could not download (${res.status})` });
-          continue;
-        }
-        const buf = new Uint8Array(await res.arrayBuffer());
-        if (buf.subarray(0, 8000).includes(0)) {
-          skipped.push({ path: f.path, reason: 'binary or media' });
-          continue;
-        }
-        files.push({ path: f.path, content: decoder.decode(buf), bytes: buf.byteLength });
-      } catch {
-        skipped.push({ path: f.path, reason: 'could not download' });
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 6 }, worker));
+  const { files, failed } = await downloadRaw(o, r, sha, selected.map((f) => f.path));
+  skipped.push(...failed);
   // keep priority order for the prompt
   const order = new Map(selected.map((s, i) => [s.path, i]));
   files.sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0));
@@ -234,4 +210,46 @@ export async function fetchRepo(repoUrl: string): Promise<RepoSnapshot> {
     truncated: !!tree.truncated,
     totalBytes: files.reduce((n, f) => n + f.bytes, 0),
   };
+}
+
+/** Download files from raw.githubusercontent.com at a fixed commit (6 in parallel, binaries skipped). */
+async function downloadRaw(o: string, r: string, sha: string, paths: string[]): Promise<{ files: RepoFile[]; failed: Skipped[] }> {
+  const files: RepoFile[] = [];
+  const failed: Skipped[] = [];
+  const queue = [...paths];
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  async function worker() {
+    while (queue.length) {
+      const path = queue.shift()!;
+      const url = `https://raw.githubusercontent.com/${o}/${r}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`;
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) {
+          await res.body?.cancel();
+          failed.push({ path, reason: `could not download (${res.status})` });
+          continue;
+        }
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.subarray(0, 8000).includes(0)) {
+          failed.push({ path, reason: 'binary or media' });
+          continue;
+        }
+        files.push({ path, content: decoder.decode(buf), bytes: buf.byteLength });
+      } catch {
+        failed.push({ path, reason: 'could not download' });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return { files, failed };
+}
+
+/** The exact files that were screened, at the screened commit (for the interview planner). */
+export async function fetchFilesAt(repoUrl: string, sha: string, paths: string[]): Promise<RepoFile[]> {
+  const parsed = parseRepoUrl(repoUrl);
+  if (!parsed) throw new RepoError('not_found', 'That is not a GitHub repository link.');
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new RepoError('upstream', 'Unknown commit.');
+  const { files } = await downloadRaw(parsed.owner, parsed.repo, sha, paths.slice(0, 60));
+  const order = new Map(paths.map((p, i) => [p, i]));
+  return files.sort((a, b) => (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0));
 }

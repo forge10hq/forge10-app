@@ -511,6 +511,14 @@
       "import_map": "./functions/worker/deno.json",
       "entrypoint": "./functions/worker/index.ts",
       "static_files": ["./functions/_shared/prompts/*.md"]
+    },
+    "interview": {
+      "enabled": true,
+      // user JWT: mints the voice token (voice) or writes the next interviewer turn (text)
+      "verify_jwt": true,
+      "import_map": "./functions/interview/deno.json",
+      "entrypoint": "./functions/interview/index.ts",
+      "static_files": ["./functions/_shared/prompts/*.md"]
     }
   }
 }

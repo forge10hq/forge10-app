@@ -71,6 +71,55 @@ export const CodeOutput = z.object({
 });
 export type CodeOutput = z.infer<typeof CodeOutput>;
 
+const lines3 = (max: number) =>
+  z.string().trim().min(1).max(max).refine((t) => t.split('\n').filter((l) => l.trim()).length <= 3, 'at most 3 lines');
+
+/** Interview planner: 5–6 questions, each anchored to the candidate's own code. */
+export const InterviewPlanOutput = z.object({
+  questions: z
+    .array(
+      z.object({
+        question: z.string().trim().min(10).max(300),
+        file: z.string().trim().min(1).max(300),
+        start_line: z.int().min(1).max(100_000),
+        end_line: z.int().min(1).max(100_000),
+        listen_for: z.string().trim().min(1).max(300),
+      }),
+    )
+    .min(5)
+    .max(6),
+});
+export type InterviewPlanOutput = z.infer<typeof InterviewPlanOutput>;
+
+/** Text-mode interviewer: one short turn. */
+export const InterviewTurnOutput = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((t) => (t.match(/[.!?](\s|$)/g) ?? []).length <= 4, 'keep it to 1-3 sentences'),
+  question_number: z.int().min(0).max(6),
+  done: z.boolean(),
+});
+export type InterviewTurnOutput = z.infer<typeof InterviewTurnOutput>;
+
+/** 8.5 Interview Scorer */
+export const InterviewScoreOutput = z.object({
+  interview: score,
+  understanding_of_own_code: score,
+  communication: score,
+  depth: score,
+  evidence: z
+    .array(z.object({ quote: z.string().trim().min(3).max(400), why: z.string().trim().min(3).max(300) }))
+    .min(1)
+    .max(6),
+  concerns: z.array(z.string().trim().min(1).max(300)).max(6),
+  summary: lines3(500),
+  ask_in_interview: z.string().trim().min(5).max(300),
+});
+export type InterviewScoreOutput = z.infer<typeof InterviewScoreOutput>;
+
 /**
  * JSON Schema for Gemini's responseJsonSchema. Gemini accepts a subset of JSON Schema, so we drop
  * keywords it ignores or rejects; zod still enforces the full schema after the call.

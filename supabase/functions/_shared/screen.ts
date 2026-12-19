@@ -11,6 +11,7 @@ import { CodeOutput, ResumeOutput } from './schemas.ts';
 import { fetchRepo, RepoError, type RepoSnapshot } from './github.ts';
 import { leaksIdentity, redactIdentity, redactResume, type Identity } from './redact.ts';
 import { pdfToText } from './pdf.ts';
+import { identityFor } from './identity.ts';
 
 export class ScreenError extends Error {
   constructor(message: string, public retryable: boolean, public rateLimited = false, public retryAfterMs?: number) {
@@ -37,23 +38,11 @@ async function load(admin: SupabaseClient, submissionId: string): Promise<Loaded
   if (!s) throw new ScreenError('Submission not found.', false);
   // deno-lint-ignore no-explicit-any
   const ch = (s as any).challenges;
-  const { data: b } = await admin
-    .from('builders')
-    .select('full_name, github_username, phone_optional, college_optional, profiles(email)')
-    .eq('id', s.builder_id)
-    .maybeSingle();
   return {
     submission: { id: s.id, repo_url: s.repo_url, resume_path: s.resume_path, notes: s.notes },
     challenge: { title: ch.title, brief_md: ch.brief_md, deliverables_md: ch.deliverables_md, rubric: ch.rubric },
     role: ch.roles,
-    identity: {
-      fullName: b?.full_name,
-      githubUsername: b?.github_username,
-      phone: b?.phone_optional,
-      college: b?.college_optional,
-      // deno-lint-ignore no-explicit-any
-      email: (b as any)?.profiles?.email,
-    },
+    identity: await identityFor(admin, s.builder_id),
   };
 }
 

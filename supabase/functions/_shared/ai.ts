@@ -36,8 +36,15 @@ export type GenerateOptions = {
 };
 
 /** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
-export type Brain = 'challenge' | 'code' | 'resume';
-const BRAIN_MODEL_ENV: Record<Brain, string | null> = { challenge: null, code: 'GEMINI_MODEL_CODE', resume: 'GEMINI_MODEL_RESUME' };
+export type Brain = 'challenge' | 'code' | 'resume' | 'interview_plan' | 'interview' | 'interview_score';
+const BRAIN_MODEL_ENV: Record<Brain, string | null> = {
+  challenge: null,
+  code: 'GEMINI_MODEL_CODE',
+  resume: 'GEMINI_MODEL_RESUME',
+  interview_plan: 'GEMINI_MODEL_CODE', // reads the code, like the code screener
+  interview: 'GEMINI_MODEL_INTERVIEW', // text-mode interviewer
+  interview_score: 'GEMINI_MODEL_SCORE',
+};
 
 export function modelFor(brain: Brain | undefined): string | undefined {
   const name = brain ? BRAIN_MODEL_ENV[brain] : null;
@@ -53,14 +60,29 @@ function config(brain?: Brain) {
 }
 
 const promptCache = new Map<string, string>();
+const readPromptFile = async (n: string): Promise<string> => {
+  if (!/^[a-z0-9_-]+$/.test(n)) throw new Error('bad prompt name');
+  const raw = await Deno.readTextFile(new URL(`./prompts/${n}.md`, import.meta.url));
+  // {{include:name}} pulls in another prompt file (one level), e.g. the shared interviewer rules.
+  const parts = await Promise.all(
+    raw.split(/(\{\{include:[a-z0-9_-]+\}\})/).map((part) => {
+      const m = part.match(/^\{\{include:([a-z0-9_-]+)\}\}$/);
+      return m ? Deno.readTextFile(new URL(`./prompts/${m[1]}.md`, import.meta.url)) : part;
+    }),
+  );
+  return parts.join('');
+};
 async function loadPrompt(name: string): Promise<string> {
-  if (!/^[a-z0-9_-]+$/.test(name)) throw new Error('bad prompt name');
   const cached = promptCache.get(name);
   if (cached) return cached;
-  const read = (n: string) => Deno.readTextFile(new URL(`./prompts/${n}.md`, import.meta.url));
-  const text = `${await read('_global')}\n\n${await read(name)}`;
+  const text = `${await readPromptFile('_global')}\n\n${await readPromptFile(name)}`;
   promptCache.set(name, text);
   return text;
+}
+
+/** A prompt file on its own (no JSON-output global rules), e.g. the voice interviewer's instruction. */
+export function promptFile(name: string): Promise<string> {
+  return readPromptFile(name);
 }
 
 type GeminiResult = { text: string; inputTokens?: number; outputTokens?: number };
@@ -192,7 +214,68 @@ export async function generateJSON<T>(
   throw new AiError('invalid_output', 'Unreachable');
 }
 
-/** Week 3: mint a Gemini Live ephemeral token (POST /v1beta/auth_tokens). Not built yet. */
-export function liveToken(_sessionConfig: unknown): Promise<never> {
-  return Promise.reject(new AiError('not_configured', 'Voice interviews arrive in Week 3.'));
+// ── Gemini Live (voice) ──────────────────────────────────────────────────
+// Verified 2026-12-19 against the live API: POST /v1beta/auth_tokens with bidiGenerateContentSetup
+// locks the whole setup into the token; the browser connects to
+// wss://…/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=…
+// and a setup it sends cannot override the locked system instruction.
+export const LIVE_WS_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+
+export type LiveSessionConfig = {
+  systemInstruction: string;
+  functionDeclarations: unknown[];
+  /** Resume a dropped session (handle from sessionResumptionUpdate). */
+  resumeHandle?: string;
+  /** Voice name for the interviewer, optional. */
+  voice?: string;
+};
+
+/** Mint a single-use ephemeral token with the whole session setup locked in. The API key never leaves the server. */
+export async function liveToken(cfg: LiveSessionConfig): Promise<{ token: string; model: string; wsUrl: string; expiresAt: string }> {
+  const key = Deno.env.get('GEMINI_API_KEY');
+  const model = Deno.env.get('GEMINI_LIVE_MODEL')?.trim();
+  if (!key || !model) throw new AiError('not_configured', 'Voice interviews are not configured yet. Use text mode.');
+  const now = Date.now();
+  const expiresAt = new Date(now + 30 * 60_000).toISOString();
+  const setup = {
+    model: `models/${model}`,
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      ...(cfg.voice ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } } } : {}),
+    },
+    systemInstruction: { parts: [{ text: cfg.systemInstruction }] },
+    tools: [{ functionDeclarations: cfg.functionDeclarations }],
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    // audio-only sessions stop at 15 min without compression; the interview is 15 min + wrap-up
+    contextWindowCompression: { slidingWindow: {} },
+    sessionResumption: cfg.resumeHandle ? { handle: cfg.resumeHandle } : {},
+  };
+  let res: Response;
+  try {
+    res = await fetch(`${API}/auth_tokens`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime: expiresAt,
+        newSessionExpireTime: new Date(now + 2 * 60_000).toISOString(),
+        bidiGenerateContentSetup: setup,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new AiError('upstream', 'Could not reach the voice service. Please try again or use text mode.');
+  }
+  if (res.status === 429) {
+    throw new AiError('rate_limited', 'Voice interviews are busy right now (free-tier limit). Please try again later or use text mode.', retryDelayMs(await res.text()) ?? 60_000);
+  }
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ');
+    throw new AiError('upstream', `Voice service error ${res.status}: ${detail}`);
+  }
+  const body = await res.json();
+  if (typeof body?.name !== 'string' || !body.name.startsWith('auth_tokens/')) throw new AiError('upstream', 'Voice service returned no token.');
+  return { token: body.name, model, wsUrl: LIVE_WS_URL, expiresAt };
 }
