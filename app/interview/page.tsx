@@ -499,7 +499,9 @@ function CodePanel({ repoUrl, sha, question }: { repoUrl: string; sha: string | 
 
 function TranscriptPanel({ turns }: { turns: ShownTurn[] }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [turns]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [turns]);
   return (
     <Card shadow={4} className="flex h-full flex-col overflow-hidden p-0">
       <div className="border-b-2 border-ink px-4 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Live transcript</div>
@@ -606,7 +608,8 @@ function VoiceEngine({
         if (c.name === 'mark_question') {
           const n = Number(c.args?.number);
           if (Number.isInteger(n) && n >= 1) {
-            tb.close();
+            if (tb.openRole === 'candidate') tb.close();
+            tb.retag(n);
             qRef.current = n;
             if (nudgeQ !== n) {
               nudgeQ = n;
@@ -748,8 +751,10 @@ function VoiceEngine({
       disposed = true;
       clearInterval(tick);
       clearInterval(autosave);
-      tb.close();
-      void save(true).catch(() => {});
+      if (!ending) {
+        tb.close();
+        void save(true).catch(() => {});
+      }
       session?.close();
       mic?.stop();
       player.close();
@@ -841,7 +846,9 @@ function TextEngine({ info, startedAt, integrityRef, setQuestion, setPhase, setP
     return () => clearInterval(save);
   }, [info.id, integrityRef]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [msgs]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [msgs]);
 
   async function send() {
     const text = draft.trim();

@@ -26,6 +26,14 @@ describe('TranscriptBuilder', () => {
     b.close();
     expect(b.since(8).map((t) => t.seq)).toEqual([9]);
   });
+  it('keeps a sentence whole when a new question starts mid-turn', () => {
+    const b = new TranscriptBuilder();
+    b.add('interviewer', "Great. Let's start with the code on", null, 0);
+    b.retag(1);
+    b.add('interviewer', ' your screen. Why a lock?', 1, 50);
+    b.close();
+    expect(b.turns).toEqual([{ seq: 1, role: 'interviewer', text: "Great. Let's start with the code on your screen. Why a lock?", q: 1, t: 0 }]);
+  });
   it('ignores empty fragments and blank turns', () => {
     const b = new TranscriptBuilder();
     b.add('candidate', '', null, 0);

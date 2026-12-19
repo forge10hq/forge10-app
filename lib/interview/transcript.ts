@@ -22,6 +22,11 @@ export class TranscriptBuilder {
     this.open.text += fragment;
   }
 
+  /** A new main question started mid-sentence: the interviewer turn being spoken belongs to it. */
+  retag(q: number): void {
+    if (this.open?.role === 'interviewer') this.open.q = q;
+  }
+
   /** Close the current turn (e.g. the interviewer finished speaking). */
   close(): void {
     const t = this.open;
