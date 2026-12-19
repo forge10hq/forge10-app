@@ -1,7 +1,7 @@
 'use client';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
-import { env } from './env';
+import { env, isLocalSupabase } from './env';
 
 let client: SupabaseClient<Database> | null = null;
 
@@ -23,6 +23,7 @@ export type Enums<T extends keyof Database['public']['Enums']> = Database['publi
 
 /** Call an Edge Function and turn its { error: { message } } body into a friendly Error. */
 export async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  if (env.functionsUrl && isLocalSupabase) return callLocalFunction<T>(name, body);
   const { data, error } = await supabase().functions.invoke(name, { body });
   if (error) {
     let message = 'Something went wrong. Please try again.';
@@ -40,6 +41,24 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     throw new Error(message);
   }
   return data as T;
+}
+
+/** Local dev: the function is served by Deno directly (scripts/dev-function.sh), outside the Supabase gateway. */
+async function callLocalFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data: s } = await supabase().auth.getSession();
+  let res: Response;
+  try {
+    res = await fetch(`${env.functionsUrl.replace(/\/$/, '')}/${name}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: env.supabaseAnonKey, authorization: `Bearer ${s.session?.access_token ?? env.supabaseAnonKey}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(payload?.error?.message ?? 'Something went wrong. Please try again.');
+  return payload as T;
 }
 
 /** Map Postgres/PostgREST errors to plain English. Never show raw error text. */

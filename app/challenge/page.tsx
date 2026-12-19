@@ -3,10 +3,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { motion } from 'motion/react';
-import { ArrowLeft, Check, CheckCircle2, Clock, FileText, FolderGit2, Pencil, Upload } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Clock, FileText, FolderGit2, Mic, Pencil, Upload } from 'lucide-react';
 import { supabase, friendlyDbError, type Tables } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { builderStatus, checkPublicRepo, MAX_RESUME_BYTES, normaliseRepoUrl, useBuilder, type CheckResult } from '@/lib/builder';
+import { builderStatus, checkPublicRepo, MAX_RESUME_BYTES, normaliseRepoUrl, openInterview, useBuilder, type CheckResult, type OpenInterview } from '@/lib/builder';
 import { LEVELS, LOCATION_TYPES, labelOf } from '@/lib/company';
 import { cn, formatDate, uuidParam } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -219,7 +219,7 @@ function ChallengeInner() {
               />
             )}
             {isBuilder && sub && !editing && (
-              <SubmissionCard sub={sub} canEdit={c.is_open && sub.status === 'submitted'} onEdit={() => setEditing(true)} />
+              <SubmissionCard sub={sub} challengeId={c.id} canEdit={c.is_open && sub.status === 'submitted'} onEdit={() => setEditing(true)} />
             )}
           </div>
         </div>
@@ -267,8 +267,19 @@ function ChallengeInner() {
   );
 }
 
-function SubmissionCard({ sub, canEdit, onEdit }: { sub: Submission; canEdit: boolean; onEdit: () => void }) {
+function SubmissionCard({ sub, challengeId, canEdit, onEdit }: { sub: Submission; challengeId: string; canEdit: boolean; onEdit: () => void }) {
   const st = builderStatus(sub.status);
+  const [invite, setInvite] = useState<OpenInterview | null>(null);
+  useEffect(() => {
+    if (sub.status !== 'invited') return;
+    let live = true;
+    supabase()
+      .rpc('my_interviews')
+      .then(({ data }) => live && setInvite(openInterview(data, challengeId)));
+    return () => {
+      live = false;
+    };
+  }, [sub.status, challengeId]);
   return (
     <Card className="flex flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -295,6 +306,13 @@ function SubmissionCard({ sub, canEdit, onEdit }: { sub: Submission; canEdit: bo
         )}
         <div className="font-mono text-[12px] text-muted">Submitted {formatDate(sub.created_at)}</div>
       </dl>
+      {invite && (
+        <Button asChild variant="ember" className="self-start">
+          <Link href={`/interview?id=${invite.id}`}>
+            <Mic aria-hidden="true" /> {invite.status === 'in_progress' ? 'Continue your interview' : 'Start your interview'}
+          </Link>
+        </Button>
+      )}
       {canEdit && (
         <Button variant="secondary" size="sm" className="self-start" onClick={onEdit}>
           <Pencil aria-hidden="true" /> Edit submission

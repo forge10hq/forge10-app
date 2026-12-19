@@ -11,6 +11,7 @@ import { withSupabase } from '@supabase/server';
 import { AiError } from '../_shared/ai.ts';
 import { decideRetry } from '../_shared/backoff.ts';
 import { ScreenError, screenSubmission } from '../_shared/screen.ts';
+import { planInterview, scoreInterview } from '../_shared/interview-jobs.ts';
 import { fail, json } from '../_shared/cors.ts';
 
 const TIME_BUDGET_MS = 50_000;
@@ -97,23 +98,19 @@ async function drain(admin: any): Promise<void> {
     if (!job) break;
 
     try {
-      if (job.type !== 'screen') {
-        throw new ScreenError(
-          `Job type ${job.type} is not handled yet.`,
-          false,
-        );
+      let outcome: string;
+      if (job.type === 'screen') {
+        const r = await screenSubmission(admin, job.ref_id, { since: job.created_at });
+        outcome = r.resumedCode ? `${r.status} (code review reused)` : r.status;
+      } else if (job.type === 'plan_interview') {
+        outcome = await planInterview(admin, job.ref_id);
+      } else if (job.type === 'score_interview') {
+        outcome = await scoreInterview(admin, job.ref_id);
+      } else {
+        throw new ScreenError(`Job type ${job.type} is not handled yet.`, false);
       }
-      const r = await screenSubmission(admin, job.ref_id, {
-        since: job.created_at,
-      });
-      await admin.from('jobs').update({ status: 'done', last_error: null }).eq(
-        'id',
-        job.id,
-      );
-      results.push({
-        job: job.id,
-        outcome: r.resumedCode ? `${r.status} (code review reused)` : r.status,
-      });
+      await admin.from('jobs').update({ status: 'done', last_error: null }).eq('id', job.id);
+      results.push({ job: job.id, outcome });
     } catch (e) {
       const c = classify(e);
       const d = decideRetry(c, job.attempts);
@@ -143,6 +140,10 @@ async function drain(admin: any): Promise<void> {
             'id',
             job.ref_id,
           ).eq('status', 'screening');
+        }
+        if (job.type === 'plan_interview' || job.type === 'score_interview') {
+          // shown to the admin, who can re-plan / re-score
+          await admin.from('interviews').update({ last_error: c.message }).eq('id', job.ref_id);
         }
         results.push({ job: job.id, outcome: 'failed' });
       }

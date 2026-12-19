@@ -29,10 +29,12 @@ Edge Function secrets go in `supabase/functions/.env` (gitignored, never commit)
 ```
 GEMINI_API_KEY=<from Google AI Studio>
 GEMINI_TEXT_MODEL=gemini-3.8-flash
-GEMINI_LIVE_MODEL=
+GEMINI_LIVE_MODEL=gemini-live-1        # voice interviews (Gemini Live)
 GEMINI_THINKING_LEVEL=low            # optional; faster screening. Empty = model default
 GEMINI_MODEL_CODE=                   # optional per-brain model; empty = GEMINI_TEXT_MODEL
 GEMINI_MODEL_RESUME=                 # optional per-brain model; empty = GEMINI_TEXT_MODEL
+GEMINI_MODEL_INTERVIEW=              # text-mode interviewer; empty = GEMINI_TEXT_MODEL
+GEMINI_MODEL_SCORE=                  # interview scorer; empty = GEMINI_TEXT_MODEL
 GITHUB_TOKEN=                        # fine-grained, "Public repositories (read-only)"
 AI_TIER=free
 ADMIN_EMAILS=forge10hq@gmail.com
@@ -59,6 +61,21 @@ and a submission needs 2 (code + resume). If one model's quota is used up, point
 `GEMINI_MODEL_RESUME` at another model; each screening records which model produced which part. When the limit is hit the queue waits and retries every 15 minutes
 without spending retry attempts; the admin page says so.
 
+### AI interview (Week 3)
+
+Admin → Screening → open a submission → **Interview** tab → **Invite to interview**, or use the
+"Top N · Invite to interview" control on the Screening page for the best screened submissions by code score. A `plan_interview` job reads the exact screened files and writes 5–6 questions
+tied to file + lines. The builder sees **Start your interview** on My applications, does a pre-check
+(consent, mic test, voice or text) and talks to the interviewer at `/interview?id=…`.
+
+- **Voice:** the `interview` function mints a single-use Gemini Live token with the whole setup locked in
+  (instruction, tools, transcription). The browser connects with it; the API key never leaves the server.
+  The browser reports the transcript (append-only RPC, server timestamps).
+- **Text:** the `interview` function writes every turn itself, so the transcript cannot be edited.
+- **Finish** queues a `score_interview` job: the transcript is redacted, scored, and every evidence quote is
+  checked against what the candidate actually said (unmatched quotes are dropped).
+- Free tier: about 20 Live sessions/day, and a text interview uses ~10–20 calls of `GEMINI_MODEL_INTERVIEW`.
+
 Then:
 
 ```bash
@@ -74,14 +91,15 @@ blocking Docker from the Desktop folder. Fix: System Settings → Privacy & Secu
 Docker → turn on **Desktop Folder** (or give Docker Full Disk Access), then restart Docker Desktop.
 Until then, `npx supabase start -x edge-runtime,studio` runs everything except Edge Functions and Studio.
 
-**Edge Functions without Docker access:** serve one with Deno directly, using the same env file plus the
-local API keys from `npx supabase status -o env`:
+**Edge Functions without Docker access:** serve each with Deno directly (reads `supabase/functions/.env`
+and the local keys from `supabase status`, prints nothing secret):
 
 ```bash
-cd supabase/functions/worker
-set -a; . ../.env; set +a   # plus SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY etc. from `supabase status -o env`
-deno serve --port 8788 --allow-net --allow-env --allow-read --config deno.json index.ts
+scripts/dev-function.sh worker 8788       # the queue worker (the database calls it)
+scripts/dev-function.sh interview 8789    # the browser calls it: set NEXT_PUBLIC_FUNCTIONS_URL=http://127.0.0.1:8789 in .env.local
 ```
+
+`NEXT_PUBLIC_FUNCTIONS_URL` only works against a local Supabase URL; leave it empty once the edge runtime runs.
 
 ## Demo data (local only)
 
