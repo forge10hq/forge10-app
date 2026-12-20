@@ -24,6 +24,9 @@ NEXT_PUBLIC_AI_TIER=free
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
+Optional: `NEXT_PUBLIC_WEBSITE_URL` sets the marketing-site link on the landing page (default
+`https://forge10-website.forge10hq.workers.dev`).
+
 Edge Function secrets go in `supabase/functions/.env` (gitignored, never commit):
 
 ```

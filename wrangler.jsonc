@@ -1,5 +1,5 @@
 // Forge10 app: static export served as Cloudflare Workers static assets (free plan, no Worker code).
-// Separate from the marketing website's Worker ("forge10"). Deploy: npm run build && npx wrangler deploy
+// Separate from the marketing website's Worker ("forge10-website"). Deploy: npm run build && npx wrangler deploy
 // Do not deploy without founder approval.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

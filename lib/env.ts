@@ -6,8 +6,8 @@ export const env = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? '',
   // Local dev only, while Docker cannot run the edge runtime: e.g. http://127.0.0.1:8789 (scripts/dev-function.sh).
   functionsUrl: process.env.NEXT_PUBLIC_FUNCTIONS_URL ?? '',
-  // Marketing site; switch when the real domain is live (website: src/content.ts siteUrl).
-  websiteUrl: 'https://forge10.forge10hq.workers.dev',
+  // Marketing site (Worker "forge10-website"). Set NEXT_PUBLIC_WEBSITE_URL when a custom domain is live.
+  websiteUrl: process.env.NEXT_PUBLIC_WEBSITE_URL || 'https://forge10-website.forge10hq.workers.dev',
 };
 
 export const isLocalSupabase = /127\.0\.0\.1|localhost/.test(env.supabaseUrl);
