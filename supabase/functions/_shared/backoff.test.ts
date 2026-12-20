@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backoffMs, decideRetry, MAX_ATTEMPTS } from './backoff';
+import { AI_ATTEMPT_TIMEOUT_MS, AI_MIN_ATTEMPT_MS, aiAttemptTimeoutMs, aiRetryDelayMs, backoffMs, decideRetry, MAX_ATTEMPTS } from './backoff';
 
 describe('backoff', () => {
   it('waits 1 min, then 4 min', () => {
@@ -20,5 +20,42 @@ describe('backoff', () => {
     expect(decideRetry({ retryable: true }, 1)).toEqual({ action: 'requeue', delayMs: 60_000, countAttempt: true });
     expect(decideRetry({ retryable: true }, MAX_ATTEMPTS)).toEqual({ action: 'fail' });
     expect(decideRetry({ retryable: false }, 1)).toEqual({ action: 'fail' });
+  });
+});
+
+describe('aiRetryDelayMs (in-call Gemini retry)', () => {
+  const now = 1_000_000;
+  const far = now + 10 * 60_000;
+
+  it('backs off 2 s, 6 s, 18 s, then gives up', () => {
+    expect(aiRetryDelayMs('timeout', 0, now, far)).toBe(2_000);
+    expect(aiRetryDelayMs('network', 1, now, far)).toBe(6_000);
+    expect(aiRetryDelayMs('server', 2, now, far)).toBe(18_000);
+    expect(aiRetryDelayMs('server', 3, now, far)).toBeNull();
+  });
+
+  it('waits what a 429 asks for, but not a long (daily-quota) wait', () => {
+    expect(aiRetryDelayMs('rate_limited', 0, now, far, 12_000)).toBe(12_000);
+    expect(aiRetryDelayMs('rate_limited', 0, now, far)).toBe(10_000);
+    expect(aiRetryDelayMs('rate_limited', 0, now, far, 3_600_000)).toBeNull();
+  });
+
+  it('gives up when a full attempt no longer fits before the deadline', () => {
+    expect(aiRetryDelayMs('timeout', 0, now, now + 2_000 + AI_MIN_ATTEMPT_MS)).toBe(2_000);
+    expect(aiRetryDelayMs('timeout', 0, now, now + 2_000 + AI_MIN_ATTEMPT_MS - 1)).toBeNull();
+  });
+
+  it('caps one attempt, and shrinks it near the deadline', () => {
+    expect(aiAttemptTimeoutMs(now, far)).toBe(AI_ATTEMPT_TIMEOUT_MS);
+    expect(aiAttemptTimeoutMs(now, now + 30_000)).toBe(30_000);
+    expect(aiAttemptTimeoutMs(now, now - 5)).toBe(0);
+  });
+
+  it('a 130 s budget fits a 75 s timeout plus a full second attempt', () => {
+    const deadline = now + 130_000;
+    const afterFirst = now + AI_ATTEMPT_TIMEOUT_MS;
+    const wait = aiRetryDelayMs('timeout', 0, afterFirst, deadline);
+    expect(wait).toBe(2_000);
+    expect(aiAttemptTimeoutMs(afterFirst + wait!, deadline)).toBeGreaterThanOrEqual(50_000);
   });
 });

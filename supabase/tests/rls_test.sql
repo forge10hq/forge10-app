@@ -1,7 +1,7 @@
 -- RLS + guard tests. Run with `npm run test:db` (supabase test db). Needs the seed data.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(35);
 
 -- ── fixtures (rolled back at the end) ──
 -- a test-only admin, so the tests never collide with a real local admin account
@@ -69,6 +69,9 @@ select is((select count(*) from public.submissions), 0::bigint, 'owner sees no s
 select is((select count(*) from public.screenings), 0::bigint, 'owner sees no screenings before publish');
 select is((public.role_funnel('00000000-0000-4000-8000-00000000a001') ->> 'submitted')::bigint, (select a001_submissions from baseline), 'owner sees funnel counts');
 select throws_ok($$ update public.roles set status = 'live' where id = '00000000-0000-4000-8000-00000000a002' $$, '42501', null, 'owner cannot set role status directly');
+select throws_ok($$ update public.roles set generation_status = 'generating' where id = '00000000-0000-4000-8000-00000000a002' $$, '42501', null, 'owner cannot set generation state');
+select throws_ok($$ update public.roles set generation_run = gen_random_uuid() where id = '00000000-0000-4000-8000-00000000a002' $$, '42501', null, 'owner cannot hijack a generation run');
+select lives_ok($$ update public.roles set title = title where id = '00000000-0000-4000-8000-00000000a002' $$, 'owner can still edit role details');
 update public.challenges set title = 'Changed after approval' where role_id = '00000000-0000-4000-8000-00000000a001';
 select isnt((select title from public.challenges where role_id = '00000000-0000-4000-8000-00000000a001'), 'Changed after approval', 'owner cannot edit an approved challenge');
 select is((select count(*) from public.ai_logs), 0::bigint, 'owner cannot read ai_logs');

@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"roles": {
                   Row: {
-                    "company_id": string,"created_at": string,"deadline": string | null,"first_month_work": string | null,"id": string,"level": string | null,"location_type": string | null,"must_have_skills": (string)[],"nice_to_have": (string)[],"problem_statement": string | null,"stack": (string)[],"status": Database["public"]['Enums']["role_status"],"title": string
+                    "company_id": string,"created_at": string,"deadline": string | null,"first_month_work": string | null,"generation_error": string | null,"generation_run": string | null,"generation_started_at": string | null,"generation_status": string | null,"id": string,"level": string | null,"location_type": string | null,"must_have_skills": (string)[],"nice_to_have": (string)[],"problem_statement": string | null,"stack": (string)[],"status": Database["public"]['Enums']["role_status"],"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title": string
+                    "company_id": string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title": string
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title"?: string
+                    "company_id"?: string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title"?: string
                   }
                   Relationships: [
                     {

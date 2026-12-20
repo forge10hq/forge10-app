@@ -45,6 +45,13 @@ function asRubric(v: unknown): Rubric {
 
 const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
+// Challenge generation runs in the background; the role row carries its state (generation_status).
+const POLL_MS = 3_000;
+/** Offer "Retry" once a run has gone on this long (most finish in 10–60 s). */
+const SLOW_MS = 90_000;
+/** The server gives a run at most ~130 s; past this it was cut off without recording why. */
+const STALE_MS = 170_000;
+
 // ─────────────────────────────────────────────────────────────────────────
 function RolePage() {
   const params = useSearchParams();
@@ -55,9 +62,11 @@ function RolePage() {
   const [role, setRole] = useState<Role | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [status, setStatus] = useState<'loading' | 'error' | 'missing' | 'ready'>('loading');
-  const [generating, setGenerating] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  const [genSince, setGenSince] = useState<number | null>(null);
   const autoRan = useRef(false);
+  const lastInstruction = useRef<string | undefined>(undefined);
 
   const load = useCallback(async () => {
     if (!id) {
@@ -88,24 +97,50 @@ function RolePage() {
     load();
   }, [load]);
 
+  // Start a run (or, with retry, replace one that is slow or stuck). The page then follows the role row.
   const generate = useCallback(
-    async (instruction?: string) => {
+    async (instruction?: string, retry = false) => {
       if (!id) return;
-      setGenerating(true);
+      lastInstruction.current = instruction;
+      setStarting(true);
       setGenError(null);
       try {
-        const res = await callFunction<{ challenge: Challenge }>('generate-challenge', { role_id: id, ...(instruction ? { instruction } : {}) });
-        setChallenge(res.challenge);
-        setRole((r) => (r && r.status === 'draft' ? { ...r, status: 'challenge_ready' } : r));
-        toast.success(instruction ? 'New draft ready' : 'Your challenge draft is ready');
+        await callFunction<{ status: string }>('generate-challenge', { role_id: id, ...(instruction ? { instruction } : {}), ...(retry ? { retry: true } : {}) });
+        setGenSince(Date.now());
+        setRole((r) => (r ? { ...r, generation_status: 'generating', generation_error: null } : r));
       } catch (e) {
         setGenError((e as Error).message);
       } finally {
-        setGenerating(false);
+        setStarting(false);
       }
     },
     [id],
   );
+
+  // Follow a running generation until the server marks it done (status cleared) or failed.
+  const genStatus = role?.generation_status ?? null;
+  useEffect(() => {
+    if (!id || genStatus !== 'generating') return;
+    let alive = true;
+    const tick = async () => {
+      const sb = supabase();
+      const { data: r } = await sb.from('roles').select('*').eq('id', id).maybeSingle();
+      if (!alive || !r || r.generation_status === 'generating') return;
+      if (r.generation_status === null) {
+        const { data: c } = await sb.from('challenges').select('*').eq('role_id', id).maybeSingle();
+        if (!alive) return;
+        setChallenge(c);
+        toast.success(lastInstruction.current ? 'New draft ready' : 'Your challenge draft is ready');
+      }
+      setGenSince(null);
+      setRole(r);
+    };
+    const t = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [id, genStatus]);
 
   // Arriving from the intake form: generate once, then drop ?generate=1 from the URL.
   useEffect(() => {
@@ -113,8 +148,8 @@ function RolePage() {
     autoRan.current = true;
     router.replace(`/company/role?id=${id}`, { scroll: false });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot kickoff triggered by the URL
-    if (!challenge) generate();
-  }, [status, autoGenerate, challenge, generate, router, id]);
+    if (!challenge && role?.generation_status !== 'generating') generate();
+  }, [status, autoGenerate, challenge, role?.generation_status, generate, router, id]);
 
   if (status === 'loading') return <PageSkeleton cards={2} />;
   if (status === 'error') return <ErrorState title="Could not load this role" onRetry={load} />;
@@ -133,6 +168,12 @@ function RolePage() {
     );
 
   const editable = role.status === 'draft' || role.status === 'challenge_ready';
+  // A run found on load (another tab, a refresh) is timed from the server's start.
+  const since = genSince ?? (role.generation_started_at ? Date.parse(role.generation_started_at) : null);
+  const running = role.generation_status === 'generating';
+  const failure =
+    genError ??
+    (role.generation_status === 'failed' ? (role.generation_error ?? 'The challenge could not be generated. Please try again.') : null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -169,9 +210,12 @@ function RolePage() {
           <ChallengeTab
             role={role}
             challenge={challenge}
-            generating={generating}
-            genError={genError}
+            starting={starting}
+            running={running}
+            since={since}
+            genError={failure}
             onGenerate={generate}
+            onRetry={() => generate(lastInstruction.current, true)}
             onSaved={setChallenge}
             onApproved={(c, deadline) => {
               setChallenge(c);
@@ -194,27 +238,36 @@ function RolePage() {
 function ChallengeTab({
   role,
   challenge,
-  generating,
+  starting,
+  running,
+  since,
   genError,
   onGenerate,
+  onRetry,
   onSaved,
   onApproved,
 }: {
   role: Role;
   challenge: Challenge | null;
-  generating: boolean;
+  starting: boolean;
+  running: boolean;
+  since: number | null;
   genError: string | null;
   onGenerate: (instruction?: string) => void;
+  onRetry: () => void;
   onSaved: (c: Challenge) => void;
   onApproved: (c: Challenge, deadline: string | null) => void;
 }) {
-  if (generating) return <GeneratingCard />;
+  const elapsed = useElapsed(running ? since : null);
+  const stale = running && elapsed >= STALE_MS;
+  const error = stale ? 'Generating stopped before it finished. Please try again.' : genError;
+  if (starting || (running && !stale)) return <GeneratingCard elapsed={running ? elapsed : 0} retrying={starting} onRetry={onRetry} />;
 
   if (!challenge) {
     return (
       <div className="flex flex-col gap-4">
-        {genError && <ErrorState title="The challenge could not be generated" body={genError} onRetry={() => onGenerate()} />}
-        {!genError && (
+        {error && <ErrorState title="The challenge could not be generated" body={error} onRetry={onRetry} />}
+        {!error && (
           <EmptyState
             title="No challenge yet"
             body="Forge10 turns your role and real problem into a small, realistic challenge a strong junior can finish in a couple of days. You can edit every word before it goes live."
@@ -231,16 +284,38 @@ function ChallengeTab({
 
   if (challenge.status === 'approved') return <ApprovedChallenge challenge={challenge} role={role} />;
 
-  return <DraftEditor key={challenge.id + challenge.ai_version + challenge.created_at} challenge={challenge} role={role} genError={genError} onGenerate={onGenerate} onSaved={onSaved} onApproved={onApproved} />;
+  return <DraftEditor key={challenge.id + challenge.ai_version + challenge.created_at} challenge={challenge} role={role} genError={error} onGenerate={onGenerate} onRetry={onRetry} onSaved={onSaved} onApproved={onApproved} />;
 }
 
-function GeneratingCard() {
+/** Milliseconds since `since`, ticking every second; 0 when not running. */
+function useElapsed(since: number | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (since === null) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [since]);
+  return since === null ? 0 : Math.max(0, now - since);
+}
+
+function GeneratingCard({ elapsed, retrying, onRetry }: { elapsed: number; retrying: boolean; onRetry: () => void }) {
+  const slow = elapsed >= SLOW_MS;
   return (
     <Card className="flex flex-col gap-5 p-6 sm:p-8" aria-busy="true">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Forging label="Forging your challenge" />
-        <span className="text-[14px] text-muted">Usually 20–60 seconds</span>
+        <span className="font-mono text-[13px] text-muted" aria-live="off">
+          {elapsed > 0 ? `${Math.round(elapsed / 1000)} s · ` : ''}usually 20–60 seconds
+        </span>
       </div>
+      {slow && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-warn px-4 py-3">
+          <p className="m-0 text-[15px] leading-[1.5]">This is taking longer than usual. The AI retries on its own, or you can start again.</p>
+          <Button variant="secondary" size="sm" onClick={onRetry} disabled={retrying}>
+            <RefreshCw aria-hidden="true" /> {retrying ? 'Restarting…' : 'Retry'}
+          </Button>
+        </div>
+      )}
       <Skeleton className="h-8 w-3/4" />
       <div className="flex flex-col gap-2">
         <Skeleton />
@@ -282,6 +357,7 @@ function DraftEditor({
   role,
   genError,
   onGenerate,
+  onRetry,
   onSaved,
   onApproved,
 }: {
@@ -289,6 +365,7 @@ function DraftEditor({
   role: Role;
   genError: string | null;
   onGenerate: (instruction?: string) => void;
+  onRetry: () => void;
   onSaved: (c: Challenge) => void;
   onApproved: (c: Challenge, deadline: string | null) => void;
 }) {
@@ -363,7 +440,7 @@ function DraftEditor({
         </div>
       </div>
 
-      {genError && <ErrorState title="Regeneration failed" body={`${genError} Your current draft is unchanged.`} />}
+      {genError && <ErrorState title="Regeneration failed" body={`${genError} Your current draft is unchanged.`} onRetry={onRetry} />}
 
       <motion.div initial={{ y: 8 }} animate={{ y: 0 }} transition={{ duration: 0.22 }} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
