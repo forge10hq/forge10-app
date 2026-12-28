@@ -16,5 +16,4 @@ export function RoleStatusChip({ status }: { status: Enums<'role_status'> }) {
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
-export const ROLE_STEPS: Enums<'role_status'>[] = ['draft', 'challenge_ready', 'live', 'screening', 'interviewing', 'shortlisted'];
 export const roleStatusLabel = (s: Enums<'role_status'>) => ROLE[s].label;

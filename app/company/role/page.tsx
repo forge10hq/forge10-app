@@ -21,7 +21,8 @@ import { RequireRole } from '@/components/forge/RequireRole';
 import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 import { EmptyState, ErrorState, Forging, PageSkeleton } from '@/components/forge/states';
 import { Markdown } from '@/components/forge/Markdown';
-import { RoleStatusChip, ROLE_STEPS, roleStatusLabel } from '@/components/forge/StatusChip';
+import { RoleStatusChip, roleStatusLabel } from '@/components/forge/StatusChip';
+import { ROLE_STEPS, roleStage } from '@/lib/roleStage';
 import { ShortlistReport, type ShortlistData } from '@/components/forge/ShortlistReport';
 
 type Role = Tables<'roles'>;
@@ -805,7 +806,7 @@ function PipelineTab({ role }: { role: Role }) {
     load();
   }, [load]);
 
-  const currentIdx = ROLE_STEPS.indexOf(role.status);
+  const currentIdx = ROLE_STEPS.indexOf(roleStage(role.status, funnel.data));
   const tiles: { key: keyof Funnel; label: string }[] = [
     { key: 'registered', label: 'Registered' },
     { key: 'submitted', label: 'Submitted' },
