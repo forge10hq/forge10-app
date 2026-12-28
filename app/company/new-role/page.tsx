@@ -192,12 +192,13 @@ function NewRole() {
                 type="button"
                 onClick={() => i < step && goto(i)}
                 disabled={i >= step}
+                aria-label={`Step ${i + 1}: ${s.label}`}
                 aria-current={i === step ? 'step' : undefined}
                 className="group flex w-full flex-col gap-2 text-left disabled:cursor-default"
               >
                 <span
                   className={cn(
-                    'h-2 w-full rounded-chip border-2 border-ink',
+                    'h-2 w-full rounded-chip border-2 border-line',
                     i < step ? 'bg-ink' : i === step ? 'bg-ember' : 'bg-card',
                   )}
                 />

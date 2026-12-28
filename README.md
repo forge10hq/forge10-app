@@ -141,10 +141,13 @@ is ever printed or committed.
 |---|---|---|
 | Database | Supabase project `qxvnducprgxxlyojwzzq` | `npx supabase link --project-ref qxvnducprgxxlyojwzzq`, then `npx supabase db push --remote` (`--include-seed` the first time) |
 | Function secrets | Supabase | fill `supabase/functions/.env.hosted` (gitignored), then `npx supabase secrets set --env-file supabase/functions/.env.hosted` |
-| Edge Functions | Supabase | `npx supabase functions deploy` (all five: worker, interview, generate-challenge, files, guest) |
+| Edge Functions | Supabase | `npx supabase functions deploy --use-api` (all five: worker, interview, generate-challenge, files, guest) |
 | Worker wake-up | hosted Vault + pg_cron | run `supabase/setup/worker_cron.sql` against hosted with `worker_url='https://qxvnducprgxxlyojwzzq.supabase.co/functions/v1/worker'` and the same `WORKER_SECRET` (psql with `-v`, or `npx supabase db query --remote --file` on a filled-in temporary copy that is deleted right after) |
 | Sign-in email | Supabase → Authentication | custom SMTP: Gmail `smtp.gmail.com:465` with an app password; Site URL + redirect `https://forge10-app.forge10hq.workers.dev/**` |
 | Frontend | Cloudflare Worker `forge10-app` (static assets) | public values in `.env.production.local`, then `npm run build && npx wrangler deploy` |
+
+`/demo` is public and static: fictional data in `lib/demo/shortlist.ts`, no database. Decisions there stay in the visitor's browser.
+When the main Gemini model is overloaded, challenge generation retries on `GEMINI_FALLBACK_MODEL` (default: `GEMINI_MODEL_CODE`).
 
 `public/_headers` sends `X-Robots-Tag: noindex, nofollow` on every page; `robots.txt` disallows everything.
 

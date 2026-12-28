@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { LivingInterviewer, type Mood } from '@/components/forge/LivingInterviewer';
 import { RequireRole } from '@/components/forge/RequireRole';
 import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/forge/states';
@@ -189,7 +190,7 @@ function PreCheck({ info, reload, onStart }: { info: Info; reload: () => Promise
             </div>
             {mic.status === 'denied' && <p className="m-0 text-[14px] text-body">Allow the microphone in your browser settings, or use text mode.</p>}
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-              <input type="checkbox" className="size-5 accent-[#16120f]" checked={headphones} onChange={(e) => setHeadphones(e.target.checked)} />
+              <input type="checkbox" className="size-5 accent-ember" checked={headphones} onChange={(e) => setHeadphones(e.target.checked)} />
               <Headphones className="size-5 shrink-0" aria-hidden="true" /> I am using headphones (lets you interrupt the interviewer)
             </label>
           </div>
@@ -207,16 +208,16 @@ function PreCheck({ info, reload, onStart }: { info: Info; reload: () => Promise
           Your name, college, gender and city are never used for scoring.
         </p>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] font-bold">
-          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#16120f]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I understand and agree.
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-ember" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I understand and agree.
         </label>
       </Card>
 
       {error && (
-        <p role="alert" className="m-0 rounded-card border-2 border-ink bg-bad p-3 text-[15px]">
+        <p role="alert" className="m-0 rounded-card border-2 border-line bg-bad p-3 text-[15px]">
           {error}
         </p>
       )}
-      <div className="sticky bottom-0 -mx-4 border-t-2 border-ink bg-paper px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="sticky bottom-0 -mx-4 border-t-2 border-line bg-paper px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         <Button variant="ember" size="lg" className="w-full sm:w-auto" disabled={!consent || busy || (mode === 'voice' && mic.status === 'denied')} onClick={start}>
           {busy ? 'Starting…' : resumed ? 'Continue interview' : 'Start interview'}
         </Button>
@@ -234,7 +235,7 @@ function ModeOption({ active, disabled, onClick, icon, title, body }: { active: 
       onClick={onClick}
       className={cn(
         'flex min-h-11 flex-col gap-1 rounded-card border-2 p-4 text-left transition-colors disabled:opacity-50',
-        active ? 'border-ink bg-ember/15 shadow-[3px_3px_0_#16120f]' : 'border-hairline bg-card hover:border-ink',
+        active ? 'border-ember bg-ember/15' : 'border-hairline bg-card hover:border-ink',
       )}
     >
       <span className="flex items-center gap-2 font-bold">
@@ -247,7 +248,7 @@ function ModeOption({ active, disabled, onClick, icon, title, body }: { active: 
 
 function LevelMeter({ level }: { level: number }) {
   return (
-    <span className="inline-flex h-4 w-28 overflow-hidden rounded-full border-2 border-ink bg-card" aria-hidden="true">
+    <span className="inline-flex h-4 w-28 overflow-hidden rounded-full border-2 border-line bg-card" aria-hidden="true">
       <span className="h-full bg-ember transition-[width] duration-75" style={{ width: `${Math.round(Math.min(1, level) * 100)}%` }} />
     </span>
   );
@@ -289,11 +290,13 @@ function Room({ info, initial, onDone }: { info: Info; initial: { mode: 'voice' 
   }, [info.question_number, showQuestion]);
 
   const finishRef = useRef<() => Promise<void>>(async () => {});
+  const voiceLevelRef = useRef<() => number>(() => 0);
+  const readVoice = useCallback(() => voiceLevelRef.current(), []);
   const leftMs = startedAt + MINUTES * 60_000 - now;
 
   return (
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col">
-      <div className="sticky top-0 z-10 border-b-2 border-ink bg-paper">
+      <div className="sticky top-0 z-10 border-b-2 border-line bg-paper">
         <Container className="flex items-center justify-between gap-3 py-2">
           <div className="flex min-w-0 items-center gap-3">
             <span className={cn('inline-flex items-center gap-1.5 font-mono text-[15px] font-bold tabular-nums', leftMs < 120_000 && 'text-ember-ink')}>
@@ -315,9 +318,9 @@ function Room({ info, initial, onDone }: { info: Info; initial: { mode: 'voice' 
           <CodePanel repoUrl={info.repo_url} sha={info.repo_sha} question={question} />
         </div>
         <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-2">
-          <QuestionCard question={question} phase={phase} level={level} mode={mode} />
+          <QuestionCard question={question} phase={phase} level={level} mode={mode} readVoice={readVoice} />
           {problem && (
-            <div role="alert" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-warn p-4">
+            <div role="alert" className="flex flex-col gap-3 rounded-card border-2 border-line bg-warn p-4">
               <p className="m-0 flex items-start gap-2 text-[15px]">
                 <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> {problem}
               </p>
@@ -352,6 +355,7 @@ function Room({ info, initial, onDone }: { info: Info; initial: { mode: 'voice' 
               setTurns={setTurns}
               setPhase={setPhase}
               setLevel={setLevel}
+              voiceLevelRef={voiceLevelRef}
               setProblem={setProblem}
               finishRef={finishRef}
               onDone={onDone}
@@ -402,7 +406,9 @@ function formatLeft(ms: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function QuestionCard({ question, phase, level, mode }: { question: Question | null; phase: Phase; level: number; mode: 'voice' | 'text' }) {
+const MOOD: Record<Phase, Mood> = { connecting: 'idle', listening: 'listening', speaking: 'speaking', thinking: 'idle', ending: 'idle', error: 'idle' };
+
+function QuestionCard({ question, phase, level, mode, readVoice }: { question: Question | null; phase: Phase; level: number; mode: 'voice' | 'text'; readVoice: () => number }) {
   const label: Record<Phase, string> = {
     connecting: 'Connecting…',
     listening: mode === 'voice' ? 'Your turn: speak any time' : 'Your turn',
@@ -413,6 +419,7 @@ function QuestionCard({ question, phase, level, mode }: { question: Question | n
   };
   return (
     <Card shadow={6} className="flex flex-col gap-4 p-5 sm:p-6">
+      <LivingInterviewer mood={MOOD[phase]} voiceLevel={readVoice} micLevel={mode === 'voice' ? level : 0} />
       <span className="font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-ember-ink">
         {question ? `Question ${question.number} of ${question.total}` : 'Introduction'}
       </span>
@@ -479,7 +486,7 @@ function CodePanel({ repoUrl, sha, question }: { repoUrl: string; sha: string | 
   }, [code, key, question]);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-card border-2 border-ink bg-ink text-paper shadow-[4px_4px_0_#ff5b1f]">
+    <div className="flex h-full flex-col overflow-hidden rounded-card border-2 border-line bg-coal text-ink shadow-[4px_4px_0_#f97316]">
       <div className="flex items-center gap-2 border-b-2 border-soot px-4 py-2.5 font-mono text-[13px]">
         <FileCode2 className="size-4 shrink-0 text-ember" aria-hidden="true" />
         <span className="truncate">{question ? question.file : 'Your code'}</span>
@@ -493,7 +500,7 @@ function CodePanel({ repoUrl, sha, question }: { repoUrl: string; sha: string | 
               const n = i + 1;
               const hot = n >= question.start_line && n <= question.end_line;
               return (
-                <div key={n} data-line={n} className={cn('flex pr-4', hot ? 'bg-ember/25 shadow-[inset_4px_0_0_#ff5b1f]' : 'opacity-70')}>
+                <div key={n} data-line={n} className={cn('flex pr-4', hot ? 'bg-ember/25 shadow-[inset_4px_0_0_#f97316]' : 'opacity-70')}>
                   <span className="w-12 shrink-0 select-none pr-3 text-right text-stone">{n}</span>
                   <code className="whitespace-pre">{line || ' '}</code>
                 </div>
@@ -513,7 +520,7 @@ function TranscriptPanel({ turns }: { turns: ShownTurn[] }) {
   }, [turns]);
   return (
     <Card shadow={4} className="flex h-full flex-col overflow-hidden p-0">
-      <div className="border-b-2 border-ink px-4 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Live transcript</div>
+      <div className="border-b-2 border-line px-4 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Live transcript</div>
       <div className="flex max-h-[40vh] min-h-40 flex-col gap-3 overflow-auto p-4 lg:max-h-[calc(100dvh-14rem)]" aria-live="polite">
         {turns.length === 0 && <p className="m-0 text-[15px] text-muted">Captions appear here as you talk.</p>}
         {turns.map((t) => (
@@ -551,6 +558,7 @@ function VoiceEngine({
   setTurns,
   setPhase,
   setLevel,
+  voiceLevelRef,
   setProblem,
   finishRef,
   onDone,
@@ -560,6 +568,7 @@ function VoiceEngine({
   showQuestion: (n: number) => Promise<void>;
   setTurns: (t: ShownTurn[]) => void;
   setLevel: (l: number) => void;
+  voiceLevelRef: React.MutableRefObject<() => number>;
 }) {
   const qRef = useRef<number | null>(question?.number ?? null);
   useEffect(() => {
@@ -571,6 +580,7 @@ function VoiceEngine({
     let session: LiveSession | null = null;
     let mic: MicHandle | null = null;
     const player = new Player();
+    voiceLevelRef.current = () => player.level;
     // Continue numbering after a reload: the server skips turns it already has.
     const tb = new TranscriptBuilder(info.turn_seq ?? 0);
     let saved = info.turn_seq ?? 0;
@@ -891,7 +901,7 @@ function TextEngine({ info, startedAt, integrityRef, setQuestion, setPhase, setP
 
   return (
     <Card shadow={4} className="flex h-full flex-col overflow-hidden p-0">
-      <div className="border-b-2 border-ink px-4 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Interview chat</div>
+      <div className="border-b-2 border-line px-4 py-2.5 font-mono text-[12px] font-bold uppercase tracking-[0.06em]">Interview chat</div>
       <div className="flex max-h-[45vh] min-h-48 flex-col gap-3 overflow-auto p-4 lg:max-h-[calc(100dvh-20rem)]" aria-live="polite">
         {msgs.length === 0 && <p className="m-0 text-[15px] text-muted">The interviewer is joining…</p>}
         {msgs.map((m, i) => (
@@ -899,13 +909,13 @@ function TextEngine({ info, startedAt, integrityRef, setQuestion, setPhase, setP
             <span className={cn('font-mono text-[11px] font-bold uppercase tracking-[0.06em]', m.role === 'candidate' ? 'text-ember-ink' : 'text-muted')}>
               {m.role === 'candidate' ? 'You' : 'Interviewer'}
             </span>
-            <p className={cn('m-0 max-w-[90%] whitespace-pre-wrap rounded-card border-2 px-3 py-2 text-[15px] leading-[1.5]', m.role === 'candidate' ? 'border-ink bg-ember/15' : 'border-hairline bg-card')}>{m.text}</p>
+            <p className={cn('m-0 max-w-[90%] whitespace-pre-wrap rounded-card border-2 px-3 py-2 text-[15px] leading-[1.5]', m.role === 'candidate' ? 'border-line bg-ember/15' : 'border-hairline bg-card')}>{m.text}</p>
           </div>
         ))}
         <div ref={end} />
       </div>
       <form
-        className="flex flex-col gap-2 border-t-2 border-ink p-3"
+        className="flex flex-col gap-2 border-t-2 border-line p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send();

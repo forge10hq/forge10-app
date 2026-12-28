@@ -110,7 +110,7 @@ function Applications() {
             const st = builderStatus(a.status);
             return (
               <motion.li key={a.challengeId} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i * 0.05, 0.2) }}>
-                <Link href={a.interview ? `/interview?id=${a.interview.id}` : `/challenge?id=${a.challengeId}`} className="lift flex flex-col gap-3 rounded-card border-2 border-ink bg-card p-5 no-underline [--sh:4px]">
+                <Link href={a.interview ? `/interview?id=${a.interview.id}` : `/challenge?id=${a.challengeId}`} className="lift flex flex-col gap-3 rounded-card border-2 border-line bg-card p-5 no-underline [--sh:4px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-ember-ink">{a.company}</span>
                     <Badge tone={st.tone}>{st.label}</Badge>
@@ -119,7 +119,7 @@ function Applications() {
                   <p className="m-0 text-[15px] leading-[1.5] text-body">{a.feedback ? 'This role is closed. Thank you for building. Your feedback is below.' : st.body}</p>
                   <div className="flex items-center justify-between gap-3 border-t-2 border-hairline pt-3 text-[14px]">
                     <span className="text-muted">{a.deadline ? `Closes ${formatDate(a.deadline)}` : ''}</span>
-                    <span className={a.interview ? 'inline-flex items-center gap-1 rounded-card border-2 border-ink bg-ember px-3 py-1.5 font-bold' : 'inline-flex items-center gap-1 font-bold'}>
+                    <span className={a.interview ? 'inline-flex items-center gap-1 rounded-card border-2 border-line bg-ember px-3 py-1.5 text-coal font-bold' : 'inline-flex items-center gap-1 font-bold'}>
                       {a.interview ? (a.interview.status === 'in_progress' ? 'Continue interview' : 'Start your interview') : 'Open'}{' '}
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </span>

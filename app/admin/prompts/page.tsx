@@ -133,7 +133,7 @@ function Prompts() {
         {perModel.length > 0 && (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Requests today per model">
             {perModel.map(([model, n]) => (
-              <li key={model} className="rounded-chip border-2 border-ink bg-card px-3 py-1 font-mono text-[13px]">
+              <li key={model} className="rounded-chip border-2 border-line bg-card px-3 py-1 font-mono text-[13px]">
                 {model}: {n}
                 {env.aiTier === 'free' && !model.startsWith('gemini-live') ? ` / ${FREE_DAILY_REQUESTS}` : ''} today
               </li>
@@ -250,12 +250,12 @@ function Prompts() {
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {(state.prompts ?? []).map((p) => (
               <li key={p.name}>
-                <details className="group rounded-card border-2 border-ink bg-card">
+                <details className="group rounded-card border-2 border-line bg-card">
                   <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-4">
                     <span className="font-mono text-[15px] font-bold">{p.name}.md</span>
                     {p.version && <Badge tone="muted">{p.version}</Badge>}
                   </summary>
-                  <pre className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words border-t-2 border-ink bg-paper p-4 font-mono text-[13px] leading-[1.55]">
+                  <pre className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words border-t-2 border-line bg-paper p-4 font-mono text-[13px] leading-[1.55]">
                     {p.text}
                   </pre>
                 </details>

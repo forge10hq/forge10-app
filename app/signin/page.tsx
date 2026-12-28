@@ -70,7 +70,7 @@ function SignInInner({ as, next }: { as: string | null; next: string | null }) {
   const heading = as === 'company' ? 'Start hiring on real work' : as === 'builder' ? 'Get judged on your work' : 'Sign in to Forge10';
 
   return (
-    <div className="graph-paper min-h-full border-b-2 border-ink">
+    <div className="graph-paper min-h-full border-b-2 border-line">
       <Container className="flex justify-center py-12 sm:py-20">
         <Card className="w-full max-w-[480px] p-6 sm:p-8">
           <AnimatePresence mode="wait" initial={false}>

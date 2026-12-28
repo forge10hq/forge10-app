@@ -132,9 +132,9 @@ begin
     insert into public.builders (id, full_name, github_username, links)
       values (v_uid, c.name, c.handle, '{}'::jsonb);
     insert into public.registrations (challenge_id, builder_id) values (v_challenge, v_uid);
-    insert into public.submissions (id, challenge_id, builder_id, repo_url, notes, consent_at, status, created_at)
+    insert into public.submissions (id, challenge_id, builder_id, repo_url, notes, consent_at, contact_consent, status, created_at)
       values (v_sub, v_challenge, v_uid,
-              'https://github.com/' || c.handle || '/slot-booker', 'Fictional demo submission.', now(), 'interviewed',
+              'https://github.com/' || c.handle || '/slot-booker', 'Fictional demo submission.', now(), c.n <> 2, 'interviewed',
               now() - interval '3 days' + c.n * interval '1 hour');
     insert into public.screenings (submission_id, resume_fit, code_scores, code_summary, strengths, weaknesses,
                                    probe_points, red_flags, model, repo_manifest)

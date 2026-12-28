@@ -13,6 +13,7 @@ import { RequireRole } from '@/components/forge/RequireRole';
 import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 import { EmptyState, ErrorState, Forging, PageSkeleton } from '@/components/forge/states';
 import { RoleStatusChip } from '@/components/forge/StatusChip';
+import { IntroRequests } from '@/components/shortlist/IntroRequests';
 import { ShortlistReport, type ShortlistData } from '@/components/forge/ShortlistReport';
 
 type RoleInfo = {
@@ -198,12 +199,13 @@ function AdminShortlist() {
             )}
           </div>
         )}
-        {list?.last_error && !building && <p className="m-0 rounded-btn border-2 border-ink bg-bad/40 p-3 text-[14px]">Last build failed: {list.last_error}</p>}
+        {list?.last_error && !building && <p className="m-0 rounded-btn border-2 border-line bg-bad/40 p-3 text-[14px]">Last build failed: {list.last_error}</p>}
         {published && !closed && (
           <p className="m-0 text-[14px] text-muted">To change scores or the wording, unpublish, adjust overrides on the Screening page, then rebuild. Scores on the report are frozen when it is built.</p>
         )}
       </Card>
 
+      {published && list && <IntroRequests roleId={role.id} ranking={list.ranking} />}
       {hasReport && list && <ShortlistReport roleTitle={role.title} companyName={role.company} challenge={role.challenge} shortlist={list} />}
 
       <section aria-labelledby="fb-h" className="flex flex-col gap-4">

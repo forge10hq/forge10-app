@@ -369,7 +369,7 @@ function ScreeningInner() {
           <ul className="m-0 flex list-none flex-col gap-3 p-0 md:hidden">
             {rows.data.map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full flex-col gap-3 rounded-card border-2 border-ink bg-card p-4 text-left">
+                <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full flex-col gap-3 rounded-card border-2 border-line bg-card p-4 text-left">
                   <div className="flex w-full items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span className="block truncate font-bold">{r.name}</span>
@@ -533,7 +533,7 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
         </TabsList>
         <TabsContent value="code" className="flex flex-col gap-5">
       {row.jobError && (
-        <p className="m-0 rounded-btn border-2 border-ink bg-bad/40 p-3 text-[14px]">
+        <p className="m-0 rounded-btn border-2 border-line bg-bad/40 p-3 text-[14px]">
           Last attempt failed: {row.jobError}
         </p>
       )}
@@ -544,7 +544,7 @@ function DetailDialog({ row, onChanged }: { row: Row; onChanged: () => Promise<v
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {FIELDS.map((f) => (
-              <div key={f.key} className="flex min-w-0 flex-col gap-1 rounded-btn border-2 border-ink p-2 sm:p-3">
+              <div key={f.key} className="flex min-w-0 flex-col gap-1 rounded-btn border-2 border-line p-2 sm:p-3">
                 <span className="font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.04em] text-muted sm:text-[11px]">{f.label}</span>
                 <span className="font-display text-[24px] font-extrabold tabular-nums sm:text-[28px]">
                   {row.effective[f.key] ?? '—'}

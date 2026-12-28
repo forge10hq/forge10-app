@@ -264,7 +264,7 @@ function ChallengeInner() {
       </div>
 
       {/* Phone: sticky call to action */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-paper px-4 py-3 lg:hidden">{cta}</div>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-paper px-4 py-3 lg:hidden">{cta}</div>
     </div>
   );
 }
@@ -357,6 +357,7 @@ function SubmitForm({
   const [file, setFile] = useState<File | null>(null);
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [consent, setConsent] = useState(!!existing);
+  const [shareEmail, setShareEmail] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'saving'>('idle');
 
@@ -423,6 +424,7 @@ function SubmitForm({
           resume_path: resumePath,
           notes: notes.trim() || null,
           consent_at: new Date().toISOString(),
+          contact_consent: shareEmail,
         });
     setPhase('idle');
     if (error) {
@@ -483,7 +485,7 @@ function SubmitForm({
             <label
               htmlFor="resume"
               className={cn(
-                'flex min-h-14 cursor-pointer items-center gap-3 rounded-btn border-2 border-dashed border-ink bg-paper px-4 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
+                'flex min-h-14 cursor-pointer items-center gap-3 rounded-btn border-2 border-dashed border-line bg-paper px-4 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
                 errors.resume && 'border-ember-ink bg-bad/30',
               )}
             >
@@ -510,18 +512,24 @@ function SubmitForm({
 
           {!existing && (
             <div className="flex flex-col gap-2">
-              <label className="flex cursor-pointer items-start gap-3 rounded-btn border-2 border-ink bg-paper p-4 text-[15px] leading-[1.5]">
+              <label className="flex cursor-pointer items-start gap-3 rounded-btn border-2 border-line bg-paper p-4 text-[15px] leading-[1.5]">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-1 size-5 shrink-0 accent-ink"
+                  className="mt-1 size-5 shrink-0 accent-ember"
                   aria-invalid={!!errors.consent}
                   aria-describedby={errors.consent ? 'consent-error' : undefined}
                 />
                 <span>
                   This is my own work (AI tools allowed, explained in my README). I agree that Forge10 reviews my code and resume with AI to build a shortlist for this company.
                   My name, college, city and gender are never used for scoring.
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-btn border-2 border-line bg-paper p-4 text-[15px] leading-[1.5]">
+                <input type="checkbox" checked={shareEmail} onChange={(e) => setShareEmail(e.target.checked)} className="mt-1 size-5 shrink-0 accent-ember" />
+                <span>
+                  Optional: if I am shortlisted and this company asks for an intro, share my email with them. If you leave this off, Forge10 asks you first.
                 </span>
               </label>
               {errors.consent && (

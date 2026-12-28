@@ -25,14 +25,23 @@ export function decideRetry(e: { retryable: boolean; rateLimited?: boolean; retr
 export const AI_MIN_ATTEMPT_MS = 20_000;
 /** One attempt's own cap, so a hung request still leaves room for a second try. */
 export const AI_ATTEMPT_TIMEOUT_MS = 75_000;
+/** The first attempt's cap when a fallback model is waiting: do not burn the budget on an overloaded model. */
+export const AI_PRIMARY_TIMEOUT_MS = 45_000;
+/** Same, when the answer is streamed: a healthy model starts writing within a few seconds. */
+export const AI_FIRST_TEXT_TIMEOUT_MS = 20_000;
 const AI_MAX_RETRIES = 3;
 const AI_MAX_WAIT_MS = 30_000;
 
 export type AiFailureKind = 'timeout' | 'network' | 'server' | 'rate_limited';
 
 /** How long the next attempt may run, given the deadline (epoch ms). Below AI_MIN_ATTEMPT_MS means: do not start it. */
-export function aiAttemptTimeoutMs(now: number, deadline: number): number {
-  return Math.max(0, Math.min(AI_ATTEMPT_TIMEOUT_MS, deadline - now));
+export function aiAttemptTimeoutMs(now: number, deadline: number, cap = AI_ATTEMPT_TIMEOUT_MS): number {
+  return Math.max(0, Math.min(cap, deadline - now));
+}
+
+/** Attempt 0 uses the main model; once it has failed, every retry uses the fallback (if there is one). */
+export function aiModelForAttempt(model: string, fallback: string | undefined, attempt: number): string {
+  return attempt > 0 && fallback ? fallback : model;
 }
 
 /**

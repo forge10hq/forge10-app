@@ -31,7 +31,7 @@ export function AppHeader() {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <header className="relative border-b-2 border-ink bg-paper">
+    <header className="relative border-b-2 border-line bg-paper">
       <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="logo-hover flex items-center gap-2 no-underline" aria-label="Forge10 app home">
           <Logo size={34} />
@@ -57,7 +57,7 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={signOut}
-                className="nb inline-flex min-h-9 items-center gap-2 rounded-btn border-2 border-ink bg-card px-3 [--sh:3px]"
+                className="nb inline-flex min-h-9 items-center gap-2 rounded-btn border-2 border-line bg-card px-3 [--sh:3px]"
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 Sign out
@@ -65,7 +65,7 @@ export function AppHeader() {
             </div>
             <button
               type="button"
-              className="nb min-h-11 rounded-btn border-2 border-ink bg-card px-[14px] font-mono text-[13px] font-bold uppercase tracking-[0.04em] [--sh:3px] md:hidden"
+              className="nb min-h-11 rounded-btn border-2 border-line bg-card px-[14px] font-mono text-[13px] font-bold uppercase tracking-[0.04em] [--sh:3px] md:hidden"
               aria-expanded={open}
               aria-controls="app-mobile-menu"
               onClick={() => setOpen((o) => !o)}
@@ -84,11 +84,11 @@ export function AppHeader() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-x-0 top-full border-b-2 border-ink bg-paper md:hidden"
+            className="absolute inset-x-0 top-full border-b-2 border-line bg-paper md:hidden"
           >
             <div className="flex flex-col px-4 pb-5 pt-1 font-mono text-[15px] font-bold uppercase tracking-[0.04em]">
               {links.map((l) => (
-                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="border-b-2 border-ink py-4 no-underline">
+                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="border-b-2 border-line py-4 no-underline">
                   {l.label}
                 </Link>
               ))}
@@ -99,7 +99,7 @@ export function AppHeader() {
                   setOpen(false);
                   signOut();
                 }}
-                className="nb self-start rounded-btn border-2 border-ink bg-card px-4 py-3 uppercase [--sh:3px]"
+                className="nb self-start rounded-btn border-2 border-line bg-card px-4 py-3 uppercase [--sh:3px]"
               >
                 Sign out
               </button>

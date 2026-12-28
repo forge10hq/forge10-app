@@ -10,7 +10,7 @@
 import type { z } from 'zod';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { toGeminiSchema } from './schemas.ts';
-import { AI_MIN_ATTEMPT_MS, aiAttemptTimeoutMs, aiRetryDelayMs, type AiFailureKind } from './backoff.ts';
+import { AI_FIRST_TEXT_TIMEOUT_MS, AI_MIN_ATTEMPT_MS, AI_PRIMARY_TIMEOUT_MS, aiAttemptTimeoutMs, aiModelForAttempt, aiRetryDelayMs, type AiFailureKind } from './backoff.ts';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const TIMEOUT_MS = 90_000;
@@ -39,6 +39,8 @@ export type GenerateOptions = {
    * backoff for timeouts, network errors, 5xx and short 429s. Leave unset in the jobs worker.
    */
   deadline?: number;
+  /** Stream the answer: called with all the raw text so far (starts over if an attempt is retried). */
+  onText?: (soFar: string) => void;
 };
 
 /** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
@@ -56,6 +58,12 @@ const BRAIN_MODEL_ENV: Record<Brain, string | null> = {
 export function modelFor(brain: Brain | undefined): string | undefined {
   const name = brain ? BRAIN_MODEL_ENV[brain] : null;
   return (name && Deno.env.get(name)?.trim()) || Deno.env.get('GEMINI_TEXT_MODEL')?.trim() || undefined;
+}
+
+/** Lighter model used when the main one is overloaded or hangs (interactive calls only). */
+function fallbackFor(model: string): string | undefined {
+  const m = Deno.env.get('GEMINI_FALLBACK_MODEL')?.trim() || Deno.env.get('GEMINI_MODEL_CODE')?.trim();
+  return m && m !== model ? m : undefined;
 }
 
 function config(brain?: Brain) {
@@ -92,7 +100,7 @@ export function promptFile(name: string): Promise<string> {
   return readPromptFile(name);
 }
 
-type GeminiResult = { text: string; inputTokens?: number; outputTokens?: number };
+type GeminiResult = { model: string; text: string; inputTokens?: number; outputTokens?: number };
 
 const TIMEOUT_MESSAGE = 'The AI took too long to answer. Please try again.';
 const OVERLOADED_MESSAGE = 'The AI model is overloaded right now (high demand at Google). Please try again in a few minutes.';
@@ -103,30 +111,43 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Without a deadline (jobs worker): 90 s timeout, backoff on 429/503 only — the queue retries the rest.
  * With a deadline (interactive generation): each attempt is capped so a second one still fits, and
  * timeouts, network errors, 5xx and short 429s are retried with backoff until the deadline.
+ * Those retries go to the fallback model: an overloaded model rarely recovers within one run.
  */
-async function callGemini(model: string, key: string, body: unknown, deadline?: number): Promise<GeminiResult> {
+async function callGemini(mainModel: string, key: string, body: unknown, deadline?: number, onText?: (soFar: string) => void): Promise<GeminiResult> {
+  const fallback = deadline === undefined ? undefined : fallbackFor(mainModel);
   // A 503 "high demand" anywhere in the run is the real reason later timeouts happen: say so.
   let overloaded = false;
   const giveUp = (code: 'timeout' | 'upstream', message: string) =>
     overloaded ? new AiError('overloaded', OVERLOADED_MESSAGE) : new AiError(code, message);
   const retryIn = (kind: AiFailureKind, attempt: number, detail: string, retryAfterMs?: number): number | null => {
     const wait = deadline === undefined ? null : aiRetryDelayMs(kind, attempt, Date.now(), deadline, retryAfterMs);
-    console.warn(`gemini ${detail} on attempt ${attempt + 1}; ${wait === null ? 'giving up' : `retrying in ${wait} ms`}`);
+    console.warn(`${aiModelForAttempt(mainModel, fallback, attempt)} ${detail} on attempt ${attempt + 1}; ${wait === null ? 'giving up' : `retrying in ${wait} ms`}`);
     return wait;
   };
   for (let attempt = 0; ; attempt++) {
-    const timeoutMs = deadline === undefined ? TIMEOUT_MS : aiAttemptTimeoutMs(Date.now(), deadline);
+    const model = aiModelForAttempt(mainModel, fallback, attempt);
+    const cap = fallback && attempt === 0 ? (onText ? AI_FIRST_TEXT_TIMEOUT_MS : AI_PRIMARY_TIMEOUT_MS) : undefined;
+    const timeoutMs = deadline === undefined ? TIMEOUT_MS : aiAttemptTimeoutMs(Date.now(), deadline, cap);
     if (deadline !== undefined && timeoutMs < AI_MIN_ATTEMPT_MS) throw giveUp('timeout', TIMEOUT_MESSAGE);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let res: Response;
+    let streamed: StreamedAnswer | undefined;
     try {
-      res = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+      res = await fetch(`${API}/models/${encodeURIComponent(model)}:${onText ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
+      if (onText && res.ok) {
+        // Once text is flowing the attempt may use all the time that is left, not just the first-attempt cap.
+        const extend = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => ctrl.abort(), Math.max(0, (deadline ?? Date.now() + TIMEOUT_MS) - Date.now()));
+        };
+        streamed = await readStream(res, onText, extend);
+      }
     } catch (e) {
       const kind = (e as Error).name === 'AbortError' ? 'timeout' : 'network';
       const wait = retryIn(kind, attempt, kind === 'timeout' ? `timeout after ${Math.round(timeoutMs / 1000)} s` : 'network error');
@@ -166,17 +187,55 @@ async function callGemini(model: string, key: string, body: unknown, deadline?: 
       throw new AiError('upstream', `AI service error ${res.status}: ${detail}`);
     }
 
-    const data = await res.json();
-    const parts: Array<{ text?: string; thought?: boolean }> = data?.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
-    const finish = data?.candidates?.[0]?.finishReason;
+    const data = streamed ? null : await res.json();
+    const text = streamed ? streamed.text : answerText(data);
+    const finish = streamed ? streamed.finish : data?.candidates?.[0]?.finishReason;
+    const usage = streamed ? streamed.usage : data?.usageMetadata;
     if (!text) throw new AiError('invalid_output', `The AI returned no answer${finish ? ` (${finish})` : ''}.`);
     return {
+      model,
       text,
-      inputTokens: data?.usageMetadata?.promptTokenCount,
-      outputTokens: data?.usageMetadata?.candidatesTokenCount,
+      inputTokens: usage?.promptTokenCount,
+      outputTokens: usage?.candidatesTokenCount,
     };
   }
+}
+
+type StreamedAnswer = { text: string; finish?: string; usage?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+
+// deno-lint-ignore no-explicit-any
+function answerText(data: any): string {
+  const parts: Array<{ text?: string; thought?: boolean }> = data?.candidates?.[0]?.content?.parts ?? [];
+  return parts.filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
+}
+
+/** Server-sent events: one JSON object per `data:` line. A stream cut off early throws, so the attempt is retried. */
+async function readStream(res: Response, onText: (soFar: string) => void, onFirstText: () => void): Promise<StreamedAnswer> {
+  const out: StreamedAnswer = { text: '' };
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '';
+  const take = (line: string) => {
+    if (!line.startsWith('data:')) return;
+    const data = JSON.parse(line.slice(5));
+    const more = answerText(data);
+    if (more) {
+      if (!out.text) onFirstText();
+      out.text += more;
+      onText(out.text);
+    }
+    out.finish = data?.candidates?.[0]?.finishReason ?? out.finish;
+    out.usage = data?.usageMetadata ?? out.usage;
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    buf += value ?? '';
+    const lines = buf.split(/\r?\n/);
+    buf = done ? '' : lines.pop()!;
+    lines.forEach(take);
+    if (done) break;
+  }
+  if (!out.finish) throw new Error('stream ended early');
+  return out;
 }
 
 /** Gemini 429 bodies carry google.rpc.RetryInfo { retryDelay: "12s" }. */
@@ -229,20 +288,20 @@ export async function generateJSON<T>(
           // Optional: e.g. "low" for faster answers (Gemini 3 thinkingLevel). Empty = model default.
           ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
         },
-      }, opts.deadline);
+      }, opts.deadline, opts.onText);
       const parsed = schema.safeParse(JSON.parse(result.text));
       if (parsed.success) {
         await log(opts.logClient, {
-          prompt_name: promptName, ref_id: opts.refId, model, latency_ms: Date.now() - started, ok: true,
+          prompt_name: promptName, ref_id: opts.refId, model: result.model, latency_ms: Date.now() - started, ok: true,
           input_tokens: result.inputTokens, output_tokens: result.outputTokens,
         });
-        return { data: parsed.data, model, version };
+        return { data: parsed.data, model: result.model, version };
       }
       throw new AiError('invalid_output', `Schema validation failed: ${parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
     } catch (e) {
       const err = e instanceof AiError ? e : new AiError('invalid_output', `Output was not valid JSON: ${(e as Error).message}`);
       await log(opts.logClient, {
-        prompt_name: promptName, ref_id: opts.refId, model, latency_ms: Date.now() - started, ok: false,
+        prompt_name: promptName, ref_id: opts.refId, model: result?.model ?? model, latency_ms: Date.now() - started, ok: false,
         input_tokens: result?.inputTokens, output_tokens: result?.outputTokens, error: `${err.code}: ${err.message}`,
       });
       if (err.code !== 'invalid_output' || attempt === 2) {

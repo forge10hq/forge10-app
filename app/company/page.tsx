@@ -83,7 +83,7 @@ function Dashboard() {
             >
               <Link
                 href={r.status === 'draft' ? `/company/new-role?id=${r.id}` : `/company/role?id=${r.id}`}
-                className="lift flex h-full flex-col gap-4 rounded-card border-2 border-ink bg-card p-5 no-underline [--sh:4px]"
+                className="lift flex h-full flex-col gap-4 rounded-card border-2 border-line bg-card p-5 no-underline [--sh:4px]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <RoleStatusChip status={r.status} />

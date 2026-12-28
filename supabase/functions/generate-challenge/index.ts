@@ -6,6 +6,7 @@
  *
  * The AI call takes 10–90+ s, so it runs in the background (EdgeRuntime.waitUntil) and the role
  * carries the state: roles.generation_status 'generating' → null (done) | 'failed' (+ generation_error).
+ * The text so far is kept in roles.generation_preview about once a second, so the page can show it live.
  * The page polls the role. A run gets RUN_BUDGET_MS in total, inside the 150 s Free-plan wall clock;
  * Gemini timeouts / 5xx / short 429s are retried with backoff within that budget.
  * `retry: true` starts a fresh run even if one is still going; the older run then never writes.
@@ -15,6 +16,7 @@ import { withSupabase } from '@supabase/server';
 import { z } from 'zod';
 import { AiError, generateJSON } from '../_shared/ai.ts';
 import { ChallengeOutput, fixEscapedNewlines, type ChallengeInput } from '../_shared/schemas.ts';
+import { challengePreview } from '../_shared/preview.ts';
 import { fail, json } from '../_shared/cors.ts';
 
 const Body = z.object({
@@ -26,6 +28,7 @@ const Body = z.object({
 const DAILY_LIMIT_PER_ROLE = 20;
 /** Whole run, all attempts included. The platform stops the function at 150 s (Free plan). */
 const RUN_BUDGET_MS = 130_000;
+const PREVIEW_EVERY_MS = 1_000;
 /** A 'generating' run older than this was killed by the platform: anyone may start a new one. */
 const STALE_RUN_MS = 160_000;
 
@@ -84,7 +87,7 @@ export default {
     const run = crypto.randomUUID();
     const { error: claimErr } = await admin
       .from('roles')
-      .update({ generation_status: 'generating', generation_error: null, generation_started_at: new Date().toISOString(), generation_run: run })
+      .update({ generation_status: 'generating', generation_error: null, generation_preview: null, generation_started_at: new Date().toISOString(), generation_run: run })
       .eq('id', role_id);
     if (claimErr) return fail(500, 'db_error', 'Could not start generating. Please try again.');
 
@@ -130,9 +133,30 @@ async function generate(admin: any, role_id: string, run: string, input: Challen
   const markFailed = async (message: string) => {
     await admin
       .from('roles')
-      .update({ generation_status: 'failed', generation_error: message.slice(0, 300) })
+      .update({ generation_status: 'failed', generation_error: message.slice(0, 300), generation_preview: null })
       .eq('id', role_id)
       .eq('generation_run', run);
+  };
+
+  // One write at a time, at most one a second; a failed preview write never affects the run.
+  let saving: Promise<void> | null = null;
+  let lastSave = 0;
+  let stopped = false;
+  const onText = (soFar: string) => {
+    if (stopped || saving || Date.now() - lastSave < PREVIEW_EVERY_MS) return;
+    lastSave = Date.now();
+    saving = (async () => {
+      try {
+        await admin.from('roles').update({ generation_preview: challengePreview(soFar) }).eq('id', role_id).eq('generation_run', run);
+      } catch {
+        /* the next chunk tries again */
+      }
+      saving = null;
+    })();
+  };
+  const settlePreview = async () => {
+    stopped = true;
+    await saving;
   };
 
   let out;
@@ -141,8 +165,11 @@ async function generate(admin: any, role_id: string, run: string, input: Challen
       logClient: admin,
       refId: role_id,
       deadline: Date.now() + RUN_BUDGET_MS,
+      onText,
     });
+    await settlePreview();
   } catch (e) {
+    await settlePreview();
     if (!(e instanceof AiError)) console.error('generate-challenge failed:', (e as Error).message);
     await markFailed(failureMessage(e));
     return;
@@ -181,7 +208,7 @@ async function generate(admin: any, role_id: string, run: string, input: Challen
   const { data: role } = await admin.from('roles').select('status').eq('id', role_id).maybeSingle();
   await admin
     .from('roles')
-    .update({ generation_status: null, generation_error: null, ...(role?.status === 'draft' ? { status: 'challenge_ready' } : {}) })
+    .update({ generation_status: null, generation_error: null, generation_preview: null, ...(role?.status === 'draft' ? { status: 'challenge_ready' } : {}) })
     .eq('id', role_id)
     .eq('generation_run', run);
 }

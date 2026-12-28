@@ -78,8 +78,8 @@ function OnboardingInner() {
               <label
                 key={value}
                 className={cn(
-                  'lift relative flex cursor-pointer flex-col gap-3 rounded-card border-2 border-ink bg-card p-6 [--sh:4px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ink',
-                  active && 'bg-ember/15 [--sh:6px] [--shc:#ff5b1f]',
+                  'lift relative flex cursor-pointer flex-col gap-3 rounded-card border-2 border-line bg-card p-6 [--sh:4px] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ink',
+                  active && 'bg-ember/15 [--sh:6px] [--shc:#f97316]',
                 )}
               >
                 <input
@@ -97,7 +97,7 @@ function OnboardingInner() {
                 <span className="font-display text-[26px] font-extrabold tracking-[-0.02em]">{title}</span>
                 <span className="text-[15px] leading-[1.5] text-body">{body}</span>
                 {active && (
-                  <span className="absolute right-4 top-4 rounded-chip border-2 border-ink bg-ember px-2 font-mono text-[11px] font-bold uppercase">
+                  <span className="absolute right-4 top-4 rounded-chip border-2 border-line bg-ember px-2 text-coal font-mono text-[11px] font-bold uppercase">
                     Selected
                   </span>
                 )}

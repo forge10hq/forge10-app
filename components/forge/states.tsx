@@ -51,7 +51,7 @@ export function ErrorState({
         <button
           type="button"
           onClick={onRetry}
-          className="nb mt-1 min-h-10 rounded-btn border-2 border-ink bg-card px-4 text-[14px] font-bold [--sh:3px]"
+          className="nb mt-1 min-h-10 rounded-btn border-2 border-line bg-card px-4 text-[14px] font-bold [--sh:3px]"
         >
           Try again
         </button>

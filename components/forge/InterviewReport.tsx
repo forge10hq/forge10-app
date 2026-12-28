@@ -158,7 +158,7 @@ export function InterviewReport({
       </div>
 
       {(summary.last_error || d?.last_error) && (
-        <p className="m-0 rounded-btn border-2 border-ink bg-bad/40 p-3 text-[14px]">{d?.last_error ?? summary.last_error}</p>
+        <p className="m-0 rounded-btn border-2 border-line bg-bad/40 p-3 text-[14px]">{d?.last_error ?? summary.last_error}</p>
       )}
 
       {full.status === 'loading' && <p className="m-0 text-[15px] text-muted">Loading…</p>}
@@ -171,7 +171,7 @@ export function InterviewReport({
               const v = s.key === 'interview' ? (effectiveInterview ?? d.scores![s.key]) : d.scores![s.key];
               const over = s.key === 'interview' && effectiveInterview !== undefined && effectiveInterview !== d.scores!.interview;
               return (
-                <div key={s.key} className={cn('flex min-w-0 flex-col gap-1 rounded-btn border-2 p-2 sm:p-3', s.key === 'interview' ? 'border-ink bg-ember/15' : 'border-ink')}>
+                <div key={s.key} className={cn('flex min-w-0 flex-col gap-1 rounded-btn border-2 p-2 sm:p-3', s.key === 'interview' ? 'border-line bg-ember/15' : 'border-line')}>
                   <span className="font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.04em] text-muted sm:text-[11px]">{s.label}</span>
                   <span className="font-display text-[24px] font-extrabold tabular-nums sm:text-[28px]">{v}</span>
                   {over && <span className="font-mono text-[11px] text-ember-ink">AI said {d.scores!.interview}</span>}
@@ -181,7 +181,7 @@ export function InterviewReport({
           </div>
           {d.summary && <p className="m-0 whitespace-pre-line text-[16px] leading-[1.55]">{d.summary}</p>}
           {d.ask_in_interview && (
-            <p className="m-0 rounded-btn border-2 border-ink bg-warn/60 p-3 text-[15px]">
+            <p className="m-0 rounded-btn border-2 border-line bg-warn/60 p-3 text-[15px]">
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.06em]">Ask in the human interview · </span>
               {d.ask_in_interview}
             </p>

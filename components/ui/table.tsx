@@ -3,13 +3,13 @@ import { cn } from '@/lib/utils';
 
 export function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
-    <div className="w-full overflow-x-auto rounded-card border-2 border-ink bg-card">
+    <div tabIndex={0} role="region" aria-label="Table" className="w-full overflow-x-auto rounded-card border-2 border-line bg-card">
       <table className={cn('w-full border-collapse text-left text-[15px]', className)} {...props} />
     </div>
   );
 }
 export function TableHeader(props: React.ComponentProps<'thead'>) {
-  return <thead className="border-b-2 border-ink bg-paper-2" {...props} />;
+  return <thead className="border-b-2 border-line bg-paper-2" {...props} />;
 }
 export function TableBody(props: React.ComponentProps<'tbody'>) {
   return <tbody {...props} />;
