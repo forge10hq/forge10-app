@@ -504,6 +504,13 @@
       // prompt files are read at runtime by _shared/ai.ts
       "static_files": ["./functions/_shared/prompts/*.md"]
     },
+    "guest": {
+      "enabled": true,
+      // opened from an admin-made interview guest link before anyone is signed in; checks its own token
+      "verify_jwt": false,
+      "import_map": "./functions/guest/deno.json",
+      "entrypoint": "./functions/guest/index.ts"
+    },
     "worker": {
       "enabled": true,
       // called by pg_cron/pg_net with x-worker-secret, not a user JWT

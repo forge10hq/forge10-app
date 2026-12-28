@@ -79,6 +79,10 @@ tied to file + lines. The builder sees **Start your interview** on My applicatio
 - **Finish** queues a `score_interview` job: the transcript is redacted, scored, and every evidence quote is
   checked against what the candidate actually said (unmatched quotes are dropped).
 - Free tier: about 20 Live sessions/day, and a text interview uses ~10–20 calls of `GEMINI_MODEL_INTERVIEW`.
+- **Guest link (testing):** an admin can call `select public.create_guest_link('<interview id>', 7)` (signed in,
+  e.g. from the browser console via `supabase.rpc`) to get a token; `/guest#t=<token>` then signs the visitor in as
+  that builder and opens the interview, with no sign-in email. Reusable until it expires (1–14 days) or
+  `revoke_guest_links('<interview id>')`; builder accounts only; only a hash is stored. The `guest` function checks it.
 
 ### Shortlist, publish, feedback (Week 4)
 
@@ -117,7 +121,9 @@ Fallback without Docker access: `npx supabase start -x edge-runtime,studio`, the
 
 `supabase/seed.sql` loads fictional data on `npm run db:reset` (and once on hosted, with `--include-seed`):
 
-- `demo-founder@example.com`: owner of "TiffinRoute (demo)" with one live role and one draft role.
+- `forge10hq+demo@gmail.com`: owner of "TiffinRoute (demo)" with one live role and one draft role. On hosted, its sign-in
+  link arrives in the `forge10hq@gmail.com` inbox. A database seeded with the old `demo-founder@example.com` owner needs
+  `supabase/setup/demo_owner_email.sql` once.
 - 12 fictional builders with screened and interviewed submissions, transcripts and evidence: the 10 sample
   candidates from `design/Shortlist.png` plus 2 who could not explain their code; 4 more only registered.
 - Admin: any email in the `admin_emails` table (`forge10hq@gmail.com`). Sign in with it to see `/admin`.
@@ -135,7 +141,7 @@ is ever printed or committed.
 |---|---|---|
 | Database | Supabase project `qxvnducprgxxlyojwzzq` | `npx supabase link --project-ref qxvnducprgxxlyojwzzq`, then `npx supabase db push --remote` (`--include-seed` the first time) |
 | Function secrets | Supabase | fill `supabase/functions/.env.hosted` (gitignored), then `npx supabase secrets set --env-file supabase/functions/.env.hosted` |
-| Edge Functions | Supabase | `npx supabase functions deploy` (all four: worker, interview, generate-challenge, files) |
+| Edge Functions | Supabase | `npx supabase functions deploy` (all five: worker, interview, generate-challenge, files, guest) |
 | Worker wake-up | hosted Vault + pg_cron | run `supabase/setup/worker_cron.sql` against hosted with `worker_url='https://qxvnducprgxxlyojwzzq.supabase.co/functions/v1/worker'` and the same `WORKER_SECRET` (psql with `-v`, or `npx supabase db query --remote --file` on a filled-in temporary copy that is deleted right after) |
 | Sign-in email | Supabase → Authentication | custom SMTP: Gmail `smtp.gmail.com:465` with an app password; Site URL + redirect `https://forge10-app.forge10hq.workers.dev/**` |
 | Frontend | Cloudflare Worker `forge10-app` (static assets) | public values in `.env.production.local`, then `npm run build && npx wrangler deploy` |

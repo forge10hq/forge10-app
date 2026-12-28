@@ -19,3 +19,35 @@ export function decideRetry(e: { retryable: boolean; rateLimited?: boolean; retr
   if (e.retryable && attempts < MAX_ATTEMPTS) return { action: 'requeue', delayMs: backoffMs(attempts), countAttempt: true };
   return { action: 'fail' };
 }
+
+// ── In-call retry for one Gemini request (interactive generation with a deadline) ──
+/** Never start an attempt with less time than this left: a challenge takes 10–70 s to write. */
+export const AI_MIN_ATTEMPT_MS = 20_000;
+/** One attempt's own cap, so a hung request still leaves room for a second try. */
+export const AI_ATTEMPT_TIMEOUT_MS = 75_000;
+const AI_MAX_RETRIES = 3;
+const AI_MAX_WAIT_MS = 30_000;
+
+export type AiFailureKind = 'timeout' | 'network' | 'server' | 'rate_limited';
+
+/** How long the next attempt may run, given the deadline (epoch ms). Below AI_MIN_ATTEMPT_MS means: do not start it. */
+export function aiAttemptTimeoutMs(now: number, deadline: number): number {
+  return Math.max(0, Math.min(AI_ATTEMPT_TIMEOUT_MS, deadline - now));
+}
+
+/**
+ * Delay before retrying a failed Gemini attempt, or null to give up.
+ * `retries` = retries already made. Backoff 2 s → 6 s → 18 s; a 429 waits what the provider asks,
+ * but a long wait (daily quota) is not worth retrying. Gives up when no full attempt fits before the deadline.
+ */
+export function aiRetryDelayMs(kind: AiFailureKind, retries: number, now: number, deadline: number, retryAfterMs?: number): number | null {
+  if (retries >= AI_MAX_RETRIES) return null;
+  let delay: number;
+  if (kind === 'rate_limited') {
+    delay = retryAfterMs ?? 10_000;
+    if (delay > AI_MAX_WAIT_MS) return null;
+  } else {
+    delay = Math.min(2_000 * 3 ** retries, AI_MAX_WAIT_MS);
+  }
+  return now + delay + AI_MIN_ATTEMPT_MS <= deadline ? delay : null;
+}

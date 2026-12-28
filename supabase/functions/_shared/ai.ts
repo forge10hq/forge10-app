@@ -10,12 +10,13 @@
 import type { z } from 'zod';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { toGeminiSchema } from './schemas.ts';
+import { AI_MIN_ATTEMPT_MS, aiAttemptTimeoutMs, aiRetryDelayMs, type AiFailureKind } from './backoff.ts';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const TIMEOUT_MS = 90_000;
 const MAX_RATE_RETRIES = 2;
 
-export type AiErrorCode = 'not_configured' | 'rate_limited' | 'invalid_output' | 'upstream' | 'timeout';
+export type AiErrorCode = 'not_configured' | 'rate_limited' | 'invalid_output' | 'upstream' | 'timeout' | 'overloaded';
 
 /** Thrown for any AI failure. `message` is safe to show users; internals stay in ai_logs. */
 export class AiError extends Error {
@@ -33,6 +34,11 @@ export type GenerateOptions = {
   temperature?: number;
   /** Picks the model: GEMINI_MODEL_CODE / GEMINI_MODEL_RESUME, falling back to GEMINI_TEXT_MODEL. */
   brain?: Brain;
+  /**
+   * Epoch ms by which the whole call (all attempts) must be done. Turns on in-call retries with
+   * backoff for timeouts, network errors, 5xx and short 429s. Leave unset in the jobs worker.
+   */
+  deadline?: number;
 };
 
 /** Which env var picks the model for each brain. Unset or empty → GEMINI_TEXT_MODEL. */
@@ -88,11 +94,31 @@ export function promptFile(name: string): Promise<string> {
 
 type GeminiResult = { text: string; inputTokens?: number; outputTokens?: number };
 
-/** One HTTP call to Gemini, with backoff on 429/503 (free tier allows only a few requests a minute). */
-async function callGemini(model: string, key: string, body: unknown): Promise<GeminiResult> {
+const TIMEOUT_MESSAGE = 'The AI took too long to answer. Please try again.';
+const OVERLOADED_MESSAGE = 'The AI model is overloaded right now (high demand at Google). Please try again in a few minutes.';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One HTTP call to Gemini.
+ * Without a deadline (jobs worker): 90 s timeout, backoff on 429/503 only — the queue retries the rest.
+ * With a deadline (interactive generation): each attempt is capped so a second one still fits, and
+ * timeouts, network errors, 5xx and short 429s are retried with backoff until the deadline.
+ */
+async function callGemini(model: string, key: string, body: unknown, deadline?: number): Promise<GeminiResult> {
+  // A 503 "high demand" anywhere in the run is the real reason later timeouts happen: say so.
+  let overloaded = false;
+  const giveUp = (code: 'timeout' | 'upstream', message: string) =>
+    overloaded ? new AiError('overloaded', OVERLOADED_MESSAGE) : new AiError(code, message);
+  const retryIn = (kind: AiFailureKind, attempt: number, detail: string, retryAfterMs?: number): number | null => {
+    const wait = deadline === undefined ? null : aiRetryDelayMs(kind, attempt, Date.now(), deadline, retryAfterMs);
+    console.warn(`gemini ${detail} on attempt ${attempt + 1}; ${wait === null ? 'giving up' : `retrying in ${wait} ms`}`);
+    return wait;
+  };
   for (let attempt = 0; ; attempt++) {
+    const timeoutMs = deadline === undefined ? TIMEOUT_MS : aiAttemptTimeoutMs(Date.now(), deadline);
+    if (deadline !== undefined && timeoutMs < AI_MIN_ATTEMPT_MS) throw giveUp('timeout', TIMEOUT_MESSAGE);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let res: Response;
     try {
       res = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
@@ -102,21 +128,38 @@ async function callGemini(model: string, key: string, body: unknown): Promise<Ge
         signal: ctrl.signal,
       });
     } catch (e) {
-      throw (e as Error).name === 'AbortError'
-        ? new AiError('timeout', 'The AI took too long to answer. Please try again.')
-        : new AiError('upstream', 'Could not reach the AI service. Please try again.');
+      const kind = (e as Error).name === 'AbortError' ? 'timeout' : 'network';
+      const wait = retryIn(kind, attempt, kind === 'timeout' ? `timeout after ${Math.round(timeoutMs / 1000)} s` : 'network error');
+      if (wait !== null) {
+        await sleep(wait);
+        continue;
+      }
+      throw kind === 'timeout'
+        ? giveUp('timeout', TIMEOUT_MESSAGE)
+        : giveUp('upstream', 'Could not reach the AI service. Please try again.');
     } finally {
       clearTimeout(timer);
     }
 
-    if ((res.status === 429 || res.status === 503) && attempt < MAX_RATE_RETRIES) {
-      const wait = retryDelayMs(await res.text()) ?? 2 ** attempt * 4000;
-      await new Promise((r) => setTimeout(r, Math.min(wait, 30_000)));
-      continue;
-    }
-    if (res.status === 429) {
-      const wait = retryDelayMs(await res.text()) ?? 60_000;
-      throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.', wait);
+    if (res.status === 429 || res.status >= 500) {
+      const text = await res.text();
+      const asked = retryDelayMs(text) ?? undefined;
+      if (res.status === 503) overloaded = true;
+      if (deadline !== undefined) {
+        const wait = retryIn(res.status === 429 ? 'rate_limited' : 'server', attempt, `HTTP ${res.status}`, asked);
+        if (wait !== null) {
+          await sleep(wait);
+          continue;
+        }
+      } else if ((res.status === 429 || res.status === 503) && attempt < MAX_RATE_RETRIES) {
+        await sleep(Math.min(asked ?? 2 ** attempt * 4000, 30_000));
+        continue;
+      }
+      if (res.status === 429) {
+        throw new AiError('rate_limited', 'The AI is busy right now (free-tier limit). Please wait a minute and try again.', asked ?? 60_000);
+      }
+      if (res.status === 503) throw new AiError('overloaded', OVERLOADED_MESSAGE);
+      throw new AiError('upstream', `AI service error ${res.status}: ${text.slice(0, 200).replace(/\s+/g, ' ')}`);
     }
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 200).replace(/\s+/g, ' ');
@@ -186,7 +229,7 @@ export async function generateJSON<T>(
           // Optional: e.g. "low" for faster answers (Gemini 3 thinkingLevel). Empty = model default.
           ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
         },
-      });
+      }, opts.deadline);
       const parsed = schema.safeParse(JSON.parse(result.text));
       if (parsed.success) {
         await log(opts.logClient, {

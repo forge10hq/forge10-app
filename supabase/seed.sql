@@ -1,9 +1,9 @@
 -- Forge10 app: FICTIONAL demo data (`supabase db reset` locally; `db push --include-seed` once on hosted,
 -- approved by the founders for the hosted demo). All people, companies, emails, repos and transcripts below
--- are made up. Nobody can sign in as these users on hosted (example.com addresses never receive email).
+-- are made up. The builders cannot sign in on hosted (example.com addresses never receive email).
 --
--- Sign in locally as the demo company owner: demo-founder@example.com (magic link lands in the
--- local inbox at http://127.0.0.1:54324).
+-- Demo company owner: forge10hq+demo@gmail.com. On hosted, its sign-in link arrives in the forge10hq@gmail.com
+-- inbox (Gmail ignores "+demo"); locally it lands in http://127.0.0.1:54324.
 
 -- ── Auth users (local only) ────────────────────────────────────────────
 create or replace function pg_temp.seed_user(p_id uuid, p_email text) returns void
@@ -24,11 +24,11 @@ begin
           jsonb_build_object('sub', p_id::text, 'email', p_email, 'email_verified', true), now(), now(), now());
 end $$;
 
-select pg_temp.seed_user('00000000-0000-4000-8000-000000000001', 'demo-founder@example.com');
+select pg_temp.seed_user('00000000-0000-4000-8000-000000000001', 'forge10hq+demo@gmail.com');
 
 -- ── Demo company + roles ──────────────────────────────────────────────
 insert into public.profiles (id, role, full_name, email) values
-  ('00000000-0000-4000-8000-000000000001', 'company', 'Demo Founder', 'demo-founder@example.com');
+  ('00000000-0000-4000-8000-000000000001', 'company', 'Demo Founder', 'forge10hq+demo@gmail.com');
 
 insert into public.companies (id, owner_id, name, website, size_band, about) values
   ('00000000-0000-4000-8000-00000000c001', '00000000-0000-4000-8000-000000000001',
