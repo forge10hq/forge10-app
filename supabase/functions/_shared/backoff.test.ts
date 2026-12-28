@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_ATTEMPT_TIMEOUT_MS, AI_MIN_ATTEMPT_MS, aiAttemptTimeoutMs, aiRetryDelayMs, backoffMs, decideRetry, MAX_ATTEMPTS } from './backoff';
+import { AI_ATTEMPT_TIMEOUT_MS, AI_MIN_ATTEMPT_MS, aiAttemptTimeoutMs, aiRetryDelayMs, backoffMs, decideRetry, MAX_ATTEMPTS, aiModelForAttempt, AI_PRIMARY_TIMEOUT_MS } from './backoff';
 
 describe('backoff', () => {
   it('waits 1 min, then 4 min', () => {
@@ -49,6 +49,13 @@ describe('aiRetryDelayMs (in-call Gemini retry)', () => {
     expect(aiAttemptTimeoutMs(now, far)).toBe(AI_ATTEMPT_TIMEOUT_MS);
     expect(aiAttemptTimeoutMs(now, now + 30_000)).toBe(30_000);
     expect(aiAttemptTimeoutMs(now, now - 5)).toBe(0);
+  });
+
+  it('moves to the fallback model after the first failure, and only then', () => {
+    expect(aiModelForAttempt('big', 'lite', 0)).toBe('big');
+    expect(aiModelForAttempt('big', 'lite', 1)).toBe('lite');
+    expect(aiModelForAttempt('big', undefined, 2)).toBe('big');
+    expect(aiAttemptTimeoutMs(now, far, AI_PRIMARY_TIMEOUT_MS)).toBe(45_000);
   });
 
   it('a 130 s budget fits a 75 s timeout plus a full second attempt', () => {
