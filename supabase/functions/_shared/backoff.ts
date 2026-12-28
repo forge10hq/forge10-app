@@ -27,6 +27,8 @@ export const AI_MIN_ATTEMPT_MS = 20_000;
 export const AI_ATTEMPT_TIMEOUT_MS = 75_000;
 /** The first attempt's cap when a fallback model is waiting: do not burn the budget on an overloaded model. */
 export const AI_PRIMARY_TIMEOUT_MS = 45_000;
+/** Same, when the answer is streamed: a healthy model starts writing within a few seconds. */
+export const AI_FIRST_TEXT_TIMEOUT_MS = 20_000;
 const AI_MAX_RETRIES = 3;
 const AI_MAX_WAIT_MS = 30_000;
 

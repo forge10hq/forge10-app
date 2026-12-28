@@ -131,6 +131,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"interview_guest_links": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"expires_at": string,"id": string,"interview_id": string,"last_used_at": string | null,"revoked_at": string | null,"token_hash": string,"use_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at": string,"id"?: string,"interview_id": string,"last_used_at"?: string | null,"revoked_at"?: string | null,"token_hash": string,"use_count"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at"?: string,"id"?: string,"interview_id"?: string,"last_used_at"?: string | null,"revoked_at"?: string | null,"token_hash"?: string,"use_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_guest_links_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "interview_guest_links_interview_id_fkey"
+      columns: ["interview_id"]
+isOneToOne: false
+      referencedRelation: "interviews"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"interviews": {
                   Row: {
                     "ask_in_interview": string | null,"consent_at": string | null,"created_at": string,"ended_at": string | null,"expires_at": string | null,"id": string,"integrity": NonNullable<Json>,"invited_by": string | null,"last_error": string | null,"last_event_at": string | null,"mode": Database["public"]['Enums']["interview_mode"],"model": string | null,"plan": Json | null,"question_number": number,"report": Json | null,"scored_at": string | null,"scores": Json | null,"started_at": string | null,"status": Database["public"]['Enums']["interview_status"],"submission_id": string,"summary": string | null,"token_mints": number,"transcript": NonNullable<Json>,"turn_lock_until": string | null,"turn_seq": number
@@ -219,14 +245,14 @@ isOneToOne: false
                   ]
                 },"roles": {
                   Row: {
-                    "company_id": string,"created_at": string,"deadline": string | null,"first_month_work": string | null,"generation_error": string | null,"generation_run": string | null,"generation_started_at": string | null,"generation_status": string | null,"id": string,"level": string | null,"location_type": string | null,"must_have_skills": (string)[],"nice_to_have": (string)[],"problem_statement": string | null,"stack": (string)[],"status": Database["public"]['Enums']["role_status"],"title": string
+                    "company_id": string,"created_at": string,"deadline": string | null,"first_month_work": string | null,"generation_error": string | null,"generation_preview": string | null,"generation_run": string | null,"generation_started_at": string | null,"generation_status": string | null,"id": string,"level": string | null,"location_type": string | null,"must_have_skills": (string)[],"nice_to_have": (string)[],"problem_statement": string | null,"stack": (string)[],"status": Database["public"]['Enums']["role_status"],"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title": string
+                    "company_id": string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_preview"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title": string
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title"?: string
+                    "company_id"?: string,"created_at"?: string,"deadline"?: string | null,"first_month_work"?: string | null,"generation_error"?: string | null,"generation_preview"?: string | null,"generation_run"?: string | null,"generation_started_at"?: string | null,"generation_status"?: string | null,"id"?: string,"level"?: string | null,"location_type"?: string | null,"must_have_skills"?: (string)[],"nice_to_have"?: (string)[],"problem_statement"?: string | null,"stack"?: (string)[],"status"?: Database["public"]['Enums']["role_status"],"title"?: string
                   }
                   Relationships: [
                     {
@@ -283,6 +309,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"shortlist_decisions": {
+                  Row: {
+                    "decision": string | null,"intro_requested_at": string | null,"note": string,"role_id": string,"submission_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decision"?: string | null,"intro_requested_at"?: string | null,"note"?: string,"role_id": string,"submission_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "decision"?: string | null,"intro_requested_at"?: string | null,"note"?: string,"role_id"?: string,"submission_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shortlist_decisions_role_id_fkey"
+      columns: ["role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shortlist_decisions_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: true
+      referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"shortlists": {
                   Row: {
                     "funnel": NonNullable<Json>,"generated_at": string,"id": string,"last_error": string | null,"model": string | null,"published": boolean,"published_at": string | null,"published_by": string | null,"ranking": NonNullable<Json>,"report_md": string | null,"role_id": string,"version": number
@@ -311,14 +363,14 @@ isOneToOne: true
                   ]
                 },"submissions": {
                   Row: {
-                    "builder_id": string,"challenge_id": string,"consent_at": string,"created_at": string,"id": string,"notes": string | null,"repo_url": string,"resume_path": string | null,"status": Database["public"]['Enums']["submission_status"]
+                    "builder_id": string,"challenge_id": string,"consent_at": string,"contact_consent": boolean,"created_at": string,"id": string,"notes": string | null,"repo_url": string,"resume_path": string | null,"status": Database["public"]['Enums']["submission_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "builder_id": string,"challenge_id": string,"consent_at": string,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url": string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
+                    "builder_id": string,"challenge_id": string,"consent_at": string,"contact_consent"?: boolean,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url": string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
                   }
                   Update: {
-                    "builder_id"?: string,"challenge_id"?: string,"consent_at"?: string,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url"?: string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
+                    "builder_id"?: string,"challenge_id"?: string,"consent_at"?: string,"contact_consent"?: boolean,"created_at"?: string,"id"?: string,"notes"?: string | null,"repo_url"?: string,"resume_path"?: string | null,"status"?: Database["public"]['Enums']["submission_status"]
                   }
                   Relationships: [
                     {
@@ -405,6 +457,9 @@ isOneToOne: false
 "company_is_public":
 { Args: { "p_company_id": string }; Returns: boolean
                            },
+"create_guest_link":
+{ Args: { "p_days"?: number,"p_interview_id": string }; Returns: string
+                           },
 "create_profile":
 { Args: { "p_full_name"?: string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: {
               "created_at": string,
@@ -427,6 +482,9 @@ isOneToOne: false
                            },
 "enqueue_screening":
 { Args: { "p_role_id": string }; Returns: Json
+                           },
+"finish_expired_interviews":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "finish_interview":
 { Args: { "p_interview_id": string,"p_reason"?: string }; Returns: Database["public"]['Enums']["interview_status"]
@@ -507,6 +565,9 @@ isOneToOne: false
 "report_in_progress":
 { Args: { "p_role_id": string }; Returns: boolean
                            },
+"request_intro":
+{ Args: { "p_submission_id": string }; Returns: Json
+                           },
 "rescore_interview":
 { Args: { "p_interview_id": string }; Returns: undefined
                            },
@@ -515,6 +576,9 @@ isOneToOne: false
                            },
 "reveal_question":
 { Args: { "p_interview_id": string,"p_number": number }; Returns: Json
+                           },
+"revoke_guest_links":
+{ Args: { "p_interview_id": string }; Returns: number
                            },
 "role_funnel":
 { Args: { "p_role_id": string }; Returns: Json
@@ -533,11 +597,22 @@ isOneToOne: false
 "role_published":
 { Args: { "p_role_id": string }; Returns: boolean
                            },
+"save_decision":
+{ Args: { "p_decision": string,"p_note": string,"p_submission_id": string }; Returns: undefined
+                           },
 "screened_status":
 { Args: { "p_submission_id": string }; Returns: Database["public"]['Enums']["submission_status"]
                            },
 "screening_progress":
 { Args: { "p_role_id": string }; Returns: Json
+                           },
+"settle_interview":
+{ Args: { "p_interview_id": string,"p_reason": string }; Returns: Database["public"]['Enums']["interview_status"]
+                           },
+"shortlist_room":
+{ Args: { "p_role_id": string }; Returns: {
+              "decision": string,"email": string,"intro_requested_at": string,"note": string,"submission_id": string
+            }[]
                            },
 "start_interview":
 { Args: { "p_consent": boolean,"p_interview_id": string,"p_mode": Database["public"]['Enums']["interview_mode"] }; Returns: undefined
