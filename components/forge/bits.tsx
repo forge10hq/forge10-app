@@ -19,8 +19,8 @@ export function PageTitle({ className, ...props }: React.ComponentProps<'h1'>) {
 export function Card({ className, shadow = 6, lift, ...props }: React.ComponentProps<'div'> & { shadow?: 0 | 3 | 4 | 6; lift?: boolean }) {
   return (
     <div
-      className={cn('rounded-card border-2 border-ink bg-card', lift && 'lift', className)}
-      style={{ ['--sh' as string]: `${shadow}px`, boxShadow: lift ? undefined : shadow ? `${shadow}px ${shadow}px 0 #16120f` : undefined }}
+      className={cn('rounded-card border-2 border-line bg-card', lift && 'lift', className)}
+      style={{ ['--sh' as string]: `${shadow}px`, boxShadow: lift ? undefined : shadow ? `${shadow}px ${shadow}px 0 var(--color-shade)` : undefined }}
       {...props}
     />
   );

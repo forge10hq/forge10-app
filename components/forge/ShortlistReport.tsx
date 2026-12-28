@@ -1,16 +1,22 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ExternalLink, FileText } from 'lucide-react';
 import { callFunction, supabase } from '@/lib/supabase';
 import { type Funnel, type RankingEntry, SCORE_FIELDS, SCORE_LABELS, TOP_CARDS } from '@/lib/report';
-import { WEIGHTS } from '@/lib/scoring';
+import { OFFICIAL_WEIGHTS, isOfficial, rerank, type Reranked, type Weights } from '@/lib/shortlist';
+import type { DemoCandidate } from '@/lib/demo/shortlist';
 import type { Integrity } from '@/lib/interview/integrity';
 import { cn, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
-import { Card, Eyebrow } from './bits';
+import { ChoiceButtons, DecisionPanel, useRoom, type Room, type RoomApi } from '@/components/shortlist/decisions';
+import { CountUp, EASE, HeatBar } from '@/components/shortlist/heat';
+import { ProofDrawer, type ScoreKey } from '@/components/shortlist/ProofDrawer';
+import { WeightPanel } from '@/components/shortlist/WeightPanel';
+import { ForgeFloor } from './ForgeFloor';
 import { ErrorState } from './states';
 import { EvidenceList, IntegrityBox, Transcript, type Evidence, type TranscriptTurn } from './InterviewEvidence';
 
@@ -23,9 +29,11 @@ export type ShortlistData = {
 };
 
 type Section = 'scores' | 'code' | 'transcript';
-type Open = { entry: RankingEntry; section: Section } | null;
+type Open = { entry: RankingEntry; section: Section; score: ScoreKey } | null;
+type Show = (entry: RankingEntry, at: Section | ScoreKey) => void;
+const isScore = (x: string): x is ScoreKey => (SCORE_FIELDS as readonly string[]).includes(x);
 
-const SHORT_LABEL: Record<(typeof SCORE_FIELDS)[number], string> = {
+const SHORT_LABEL: Record<ScoreKey, string> = {
   code_quality: 'Code',
   problem_solving: 'Problem',
   interview: 'Interview',
@@ -33,146 +41,197 @@ const SHORT_LABEL: Record<(typeof SCORE_FIELDS)[number], string> = {
 };
 
 /**
- * The shortlist report (design/Shortlist.png), shared by the company's Shortlist tab and the admin preview.
+ * The shortlist report, shared by the company's Shortlist tab, the admin preview and the public /demo.
  * No college, city or other personal details anywhere: only the work, the scores and the interview.
+ * `room` turns on the decision room; `proofs` (demo) opens Proof View instead of the live drawer.
  */
 export function ShortlistReport({
   roleTitle,
   companyName,
   challenge,
   shortlist,
+  room: roomApi,
+  proofs,
 }: {
   roleTitle: string;
   companyName: string;
   challenge: { title: string; time_limit_hours: number } | null;
   shortlist: ShortlistData;
+  room?: RoomApi;
+  proofs?: Record<string, DemoCandidate>;
 }) {
   const [open, setOpen] = useState<Open>(null);
-  const top = shortlist.ranking.slice(0, TOP_CARDS);
-  const rest = shortlist.ranking.slice(TOP_CARDS);
+  const [weights, setWeights] = useState<Weights>(OFFICIAL_WEIGHTS);
+  const room = useRoom(roomApi);
+  const ranked = useMemo(() => rerank(shortlist.ranking, weights), [shortlist.ranking, weights]);
+  const mine = !isOfficial(weights);
+  const top = ranked.slice(0, TOP_CARDS);
+  const rest = ranked.slice(TOP_CARDS);
   const f = shortlist.funnel;
-  const show = (entry: RankingEntry, section: Section) => setOpen({ entry, section });
+  const show: Show = (entry, at) =>
+    setOpen({ entry, section: at === 'interview' ? 'transcript' : isScore(at) ? 'code' : at, score: isScore(at) ? at : at === 'transcript' ? 'interview' : 'code_quality' });
 
-  const funnel: { n: number | undefined; label: string; hot?: boolean }[] = [
-    { n: f.registered, label: 'registered' },
-    { n: f.submitted, label: 'submitted working code' },
-    { n: f.invited, label: 'invited to the AI interview' },
-    { n: shortlist.ranking.length, label: 'shortlisted for you', hot: true },
-    { n: f.flagged, label: 'flagged: couldn’t explain their own code' },
-  ];
 
   return (
     <div className="flex flex-col gap-10">
-      <Card shadow={6} className="flex flex-col gap-4 p-5 sm:p-9">
-        <Eyebrow>Role</Eyebrow>
+      <header className="flex flex-col gap-4">
         <h2 className="m-0 break-words font-display text-[clamp(28px,4.2vw,44px)] font-extrabold leading-[1.05] tracking-[-0.03em] text-balance">
           {roleTitle} · {companyName}
         </h2>
         {challenge && (
-          <p className="m-0 max-w-[80ch] text-[16px] leading-[1.55] text-body sm:text-[17px]">
+          <p className="m-0 max-w-[72ch] text-[16px] leading-[1.55] text-body sm:text-[17px]">
             <strong className="text-ink">The challenge:</strong> {challenge.title}. {challenge.time_limit_hours} hours. AI tools allowed, and every
             finalist explained their own code in a live AI interview.
           </p>
         )}
-      </Card>
+      </header>
 
-      <section aria-label="Funnel" className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-        {funnel.map((x) => (
-          <div key={x.label} className={cn('flex flex-col gap-1 border-t-4 pt-3', x.hot ? 'border-ember' : 'border-ink')}>
-            <span className={cn('font-display text-[44px] font-extrabold leading-none tabular-nums', x.hot && 'text-ember-ink')}>{x.n ?? 0}</span>
-            <span className="text-[15px] leading-[1.35] text-body">{x.label}</span>
-          </div>
-        ))}
+      <section aria-label="How the shortlist was made" className="flex flex-col gap-5 rounded-card border-2 border-line bg-card p-5 sm:p-7">
+        <ForgeFloor funnel={{ ...f, shortlisted: shortlist.ranking.length }} />
+        {!!f.flagged && (
+          <p className="m-0 border-t-2 border-hairline pt-4 text-[15px] text-body">
+            <strong className="text-ink">{f.flagged} left out:</strong> they could not explain their own code in the interview.
+          </p>
+        )}
       </section>
 
-      <section aria-labelledby="how-h" className="flex flex-wrap items-center gap-3">
-        <h2 id="how-h" className="m-0 mr-1 font-mono text-[13px] font-bold uppercase tracking-[0.06em] text-muted">
-          How we score
-        </h2>
-        {SCORE_FIELDS.map((k) => (
-          <span key={k} className="rounded-chip border-2 border-ink bg-card px-3 py-1.5 text-[14px]">
-            {SCORE_LABELS[k]} {WEIGHTS[k]}%
-          </span>
-        ))}
-      </section>
+      <WeightPanel weights={weights} onChange={setWeights} />
 
       <section aria-labelledby="top-h" className="flex flex-col gap-5">
-        <h2 id="top-h" className="m-0 font-display text-[32px] font-extrabold tracking-[-0.02em]">
-          Top {top.length}
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="top-h" className="m-0 font-display text-[32px] font-extrabold tracking-[-0.02em]">
+            {mine ? `Your top ${top.length}` : `Top ${top.length}`}
+          </h2>
+          {room && (
+            <p className="m-0 text-[15px] text-body" role="status">
+              {room.counts.call} to call, {room.counts.maybe} maybe, {room.counts.pass} passed
+            </p>
+          )}
+        </div>
         <ol className="m-0 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-2 xl:grid-cols-3">
-          {top.map((e) => (
-            <li key={e.submission_id} className="min-w-0">
-              <TopCard entry={e} onShow={show} />
-            </li>
-          ))}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {top.map((e) => (
+              <motion.li key={e.submission_id} layout {...MOVE} className="min-w-0">
+                <TopCard entry={e} mine={mine} onShow={show} room={room} />
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ol>
       </section>
 
       {rest.length > 0 && (
         <section aria-labelledby="rest-h" className="flex flex-col gap-5">
           <h2 id="rest-h" className="m-0 font-display text-[32px] font-extrabold tracking-[-0.02em]">
-            Ranks {TOP_CARDS + 1}–{shortlist.ranking.length}
+            Ranks {TOP_CARDS + 1}–{ranked.length}
           </h2>
-          <RestTable rows={rest} onShow={show} />
-          <RestList rows={rest} onShow={show} />
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {rest.map((e) => (
+                <motion.li key={e.submission_id} layout {...MOVE}>
+                  <Row entry={e} mine={mine} onShow={show} room={room} />
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ol>
         </section>
       )}
 
-      <footer className="flex flex-col gap-2 border-t-2 border-ink pt-4 font-mono text-[13px] text-muted sm:flex-row sm:justify-between">
-        <span>Every score opens the candidate’s code and interview transcript.</span>
+      <footer className="flex flex-col gap-2 border-t-2 border-line pt-4 text-[14px] text-muted sm:flex-row sm:justify-between">
+        <span>Every score opens the code and the interview behind it.</span>
         <span>
           Built {formatDate(shortlist.generated_at)}
-          {shortlist.published_at ? ` · published ${formatDate(shortlist.published_at)}` : ''} · forge10hq@gmail.com
+          {shortlist.published_at ? `, published ${formatDate(shortlist.published_at)}` : ''}. Questions: forge10hq@gmail.com
         </span>
       </footer>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        {open && <CandidateDrawer entry={open.entry} section={open.section} />}
+        {open &&
+          (proofs?.[open.entry.submission_id] ? (
+            <ProofDrawer c={proofs[open.entry.submission_id]} initial={open.score} room={room} />
+          ) : (
+            <CandidateDrawer entry={open.entry} section={open.section} room={room} />
+          ))}
       </Sheet>
     </div>
   );
 }
 
+const MOVE = {
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0 },
+  transition: EASE,
+};
+
 // ── pieces ───────────────────────────────────────────────────────────────
-function ScoreBars({ entry }: { entry: RankingEntry }) {
+function ScoreBars({ entry, onShow }: { entry: RankingEntry; onShow?: Show }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {SCORE_FIELDS.map((k) => (
-        <li key={k} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_2.25rem] items-center gap-3">
-          <span className="text-[14px] text-body">
-            {SCORE_LABELS[k]}
-            {entry.adjusted.includes(k) && (
-              <span className="ml-1 font-mono text-[11px] text-ember-ink" title="Adjusted by Forge10 after review">
-                *
-              </span>
+    <ul className="m-0 flex list-none flex-col p-0">
+      {SCORE_FIELDS.map((k, i) => {
+        const cells = (
+          <>
+            <span className="text-left text-[14px] text-body">
+              {SCORE_LABELS[k]}
+              {entry.adjusted.includes(k) && (
+                <span className="ml-1 font-mono text-[11px] text-ember-ink" title="Adjusted by Forge10 after review">
+                  *
+                </span>
+              )}
+            </span>
+            <HeatBar value={entry.scores[k]} delay={i * 0.08} />
+            <span className={cn('text-right font-mono text-[14px] font-bold tabular-nums', onShow && 'underline decoration-stone underline-offset-4 group-hover:decoration-ember')}>
+              {entry.scores[k]}
+            </span>
+          </>
+        );
+        const cls = 'grid w-full grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_2rem] items-center gap-3';
+        return (
+          <li key={k}>
+            {onShow ? (
+              <button type="button" onClick={() => onShow(entry, k)} className={cn(cls, 'group -mx-2 min-h-9 w-[calc(100%+16px)] cursor-pointer rounded-btn px-2 hover:bg-paper-2')}>
+                {cells}
+                <span className="sr-only">out of 100: see the proof for {entry.name}</span>
+              </button>
+            ) : (
+              <div className={cn(cls, 'min-h-8')}>{cells}</div>
             )}
-          </span>
-          <span className="h-2.5 rounded-full bg-hairline" aria-hidden="true">
-            <span className="block h-full rounded-full bg-ember" style={{ width: `${entry.scores[k]}%` }} />
-          </span>
-          <span className="text-right font-mono text-[14px] font-bold tabular-nums">{entry.scores[k]}</span>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-const linkCls = 'font-mono text-[13px] text-body underline decoration-hairline underline-offset-4 hover:decoration-ink';
-
-function TopCard({ entry: e, onShow }: { entry: RankingEntry; onShow: (e: RankingEntry, s: Section) => void }) {
+/** With your own weights: your rank first, the official Forge10 rank always beside it. */
+function RankLine({ e, mine }: { e: Reranked; mine: boolean }) {
+  const moved = e.rank - e.yourRank;
   return (
-    <Card shadow={6} className="flex h-full flex-col gap-4 p-5 sm:p-6">
+    <span className="font-mono text-[13px] font-bold text-ember-ink">
+      #{e.yourRank}
+      {mine && (
+        <span className="font-medium text-muted">
+          {' '}
+          for you, Forge10 #{e.rank}
+          {moved !== 0 && <span className={moved > 0 ? 'text-gold' : 'text-stone'}>{moved > 0 ? ` ▲${moved}` : ` ▼${-moved}`}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const linkCls = 'inline-flex min-h-9 cursor-pointer items-center text-[14px] text-body underline decoration-stone underline-offset-4 hover:decoration-ember';
+
+function TopCard({ entry: e, mine, onShow, room }: { entry: Reranked; mine: boolean; onShow: Show; room: Room | null }) {
+  return (
+    <div className={cn('flex h-full flex-col gap-4 rounded-card border-2 bg-card p-5 sm:p-6', e.yourRank === 1 ? 'gold-shimmer border-transparent' : 'border-line')}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="font-mono text-[13px] font-bold text-ember-ink">#{e.rank}</span>
+          <RankLine e={e} mine={mine} />
           <h3 className="m-0 break-words font-display text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{e.name}</h3>
         </div>
-        <span className="font-display text-[48px] font-extrabold leading-none tabular-nums" aria-label={`Overall score ${e.overall}`}>
-          {e.overall}
-        </span>
+        <CountUp value={e.yourScore} className="font-display text-[48px] font-extrabold leading-none" />
       </div>
-      <ScoreBars entry={e} />
+      <ScoreBars entry={e} onShow={onShow} />
       {e.adjusted.length > 0 && <p className="m-0 font-mono text-[11px] text-muted">* adjusted by Forge10 after a human review</p>}
       <p className="m-0 text-[15px] leading-[1.5]">
         <strong>Strengths:</strong> {e.strengths}
@@ -180,100 +239,59 @@ function TopCard({ entry: e, onShow }: { entry: RankingEntry; onShow: (e: Rankin
       <p className="m-0 text-[15px] leading-[1.5]">
         <strong>Watch out:</strong> {e.watch_out}
       </p>
-      <p className="m-0 rounded-btn bg-paper-2 p-3 text-[15px] leading-[1.5]">
-        <strong>Ask in interview:</strong> {e.ask_in_interview}
-      </p>
-      <p className="m-0 mt-auto flex flex-wrap items-center gap-x-2 gap-y-1">
-        <a href={e.repo_url} target="_blank" rel="noreferrer" className={linkCls}>
-          Code<span className="sr-only"> of {e.name} (opens GitHub)</span>
-        </a>
-        <span aria-hidden="true" className="text-stone">
-          ·
-        </span>
-        <button type="button" className={linkCls} onClick={() => onShow(e, 'transcript')}>
-          Transcript<span className="sr-only"> of {e.name}</span>
-        </button>
-        <span aria-hidden="true" className="text-stone">
-          ·
-        </span>
-        <button type="button" className={linkCls} onClick={() => onShow(e, 'scores')}>
-          Full scores<span className="sr-only"> of {e.name}</span>
-        </button>
-      </p>
-    </Card>
-  );
-}
-
-function RestTable({ rows, onShow }: { rows: RankingEntry[]; onShow: (e: RankingEntry, s: Section) => void }) {
-  return (
-    <div className="hidden overflow-hidden rounded-card border-2 border-ink bg-card md:block">
-      <table className="w-full border-collapse text-[15px]">
-        <thead className="bg-ink text-paper">
-          <tr className="font-mono text-[13px]">
-            <th scope="col" className="px-4 py-3 text-left font-bold">
-              #
-            </th>
-            <th scope="col" className="px-4 py-3 text-left font-bold">
-              Candidate
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-bold">
-              Score
-            </th>
-            {SCORE_FIELDS.map((k) => (
-              <th key={k} scope="col" className="px-3 py-3 text-right font-bold">
-                {SHORT_LABEL[k]}
-              </th>
-            ))}
-            <th scope="col" className="px-4 py-3 text-left font-bold">
-              Note
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.submission_id} className="border-t border-hairline">
-              <td className="px-4 py-3 font-mono tabular-nums">{r.rank}</td>
-              <td className="px-4 py-3">
-                <button type="button" className="text-left font-bold underline decoration-hairline underline-offset-4 hover:decoration-ink" onClick={() => onShow(r, 'scores')}>
-                  {r.name}
-                </button>
-              </td>
-              <td className="px-3 py-3 text-right font-bold tabular-nums">{r.overall}</td>
-              {SCORE_FIELDS.map((k) => (
-                <td key={k} className="px-3 py-3 text-right tabular-nums">
-                  {r.scores[k]}
-                  {r.adjusted.includes(k) && <span className="text-ember-ink">*</span>}
-                </td>
-              ))}
-              <td className="px-4 py-3 text-body">{r.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="mt-auto flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-5">
+          {e.repo_url && (
+            <a href={e.repo_url} target="_blank" rel="noreferrer" className={linkCls}>
+              Code<span className="sr-only"> of {e.name} (opens GitHub)</span>
+            </a>
+          )}
+          <button type="button" className={linkCls} onClick={() => onShow(e, 'transcript')}>
+            Interview<span className="sr-only"> of {e.name}</span>
+          </button>
+          <button type="button" className={linkCls} onClick={() => onShow(e, 'scores')}>
+            Notes and intro<span className="sr-only"> for {e.name}</span>
+          </button>
+        </div>
+        {room && <ChoiceButtons id={e.submission_id} name={e.name} room={room} />}
+      </div>
     </div>
   );
 }
 
-/** Phones: the table becomes a list, so nothing scrolls sideways. */
-function RestList({ rows, onShow }: { rows: RankingEntry[]; onShow: (e: RankingEntry, s: Section) => void }) {
+function Row({ entry: e, mine, onShow, room }: { entry: Reranked; mine: boolean; onShow: Show; room: Room | null }) {
   return (
-    <ol className="m-0 flex list-none flex-col gap-3 p-0 md:hidden">
-      {rows.map((r) => (
-        <li key={r.submission_id}>
-          <button type="button" onClick={() => onShow(r, 'scores')} className="flex w-full flex-col gap-1.5 rounded-card border-2 border-ink bg-card p-4 text-left">
-            <span className="flex w-full items-baseline justify-between gap-3">
-              <span className="font-bold">
-                <span className="mr-2 font-mono text-[13px] text-muted">#{r.rank}</span>
-                {r.name}
-              </span>
-              <span className="font-display text-[24px] font-extrabold tabular-nums">{r.overall}</span>
-            </span>
-            <span className="font-mono text-[12px] text-muted">{SCORE_FIELDS.map((k) => `${SHORT_LABEL[k]} ${r.scores[k]}`).join(' · ')}</span>
-            <span className="text-[14px] text-body">{r.note}</span>
+    <div className="grid items-center gap-x-5 gap-y-3 rounded-card border-2 border-line bg-card p-4 lg:grid-cols-[minmax(0,1fr)_auto_3rem_auto]">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <RankLine e={e} mine={mine} />
+          <button type="button" className="w-fit cursor-pointer text-left text-[17px] font-bold underline decoration-stone underline-offset-4 hover:decoration-ember" onClick={() => onShow(e, 'scores')}>
+            {e.name}
           </button>
-        </li>
-      ))}
-    </ol>
+          <span className="text-[14px] text-body">{e.note}</span>
+        </div>
+        <CountUp value={e.yourScore} className="font-display text-[30px] font-extrabold leading-none lg:hidden" />
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {SCORE_FIELDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => onShow(e, k)}
+            className="flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-btn px-2 hover:bg-paper-2"
+          >
+            <span className="text-[12px] text-muted">{SHORT_LABEL[k]}</span>
+            <span className="font-mono text-[15px] font-bold tabular-nums underline decoration-stone underline-offset-4">
+              {e.scores[k]}
+              {e.adjusted.includes(k) && <span className="text-ember-ink">*</span>}
+            </span>
+            <span className="sr-only">out of 100: see the proof for {e.name}</span>
+          </button>
+        ))}
+      </div>
+      <CountUp value={e.yourScore} className="hidden text-right font-display text-[30px] font-extrabold leading-none lg:block" />
+      {room && <ChoiceButtons id={e.submission_id} name={e.name} room={room} compact />}
+    </div>
   );
 }
 
@@ -294,7 +312,7 @@ type Detail = {
 const SHA_RE = /^[0-9a-f]{40}$/;
 const H3 = 'm-0 font-mono text-[12px] font-bold uppercase tracking-[0.06em] text-ember-ink';
 
-function CandidateDrawer({ entry: e, section }: { entry: RankingEntry; section: Section }) {
+function CandidateDrawer({ entry: e, section, room }: { entry: RankingEntry; section: Section; room: Room | null }) {
   const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; d?: Detail }>({ status: 'loading' });
   const [resumeBusy, setResumeBusy] = useState(false);
 
@@ -386,6 +404,8 @@ function CandidateDrawer({ entry: e, section }: { entry: RankingEntry; section: 
           </p>
         </section>
 
+        {room && <DecisionPanel id={e.submission_id} name={e.name} room={room} />}
+
         {state.status === 'loading' && (
           <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading candidate details">
             <Skeleton className="h-6 w-40" />
@@ -434,7 +454,7 @@ function CandidateDrawer({ entry: e, section }: { entry: RankingEntry; section: 
                         ['Depth', sub.depth],
                       ] as const
                     ).map(([label, v]) => (
-                      <div key={label} className="flex min-w-0 flex-col gap-1 rounded-btn border-2 border-ink bg-card p-2 sm:p-3">
+                      <div key={label} className="flex min-w-0 flex-col gap-1 rounded-btn border-2 border-line bg-card p-2 sm:p-3">
                         <dt className="font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.04em] text-muted sm:text-[11px]">{label}</dt>
                         <dd className="m-0 font-display text-[24px] font-extrabold tabular-nums">{v ?? '—'}</dd>
                       </div>

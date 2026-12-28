@@ -21,16 +21,16 @@ export const metadata: Metadata = {
   icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
 };
 
-export const viewport: Viewport = { themeColor: '#F4EFE6', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#0a0a0a', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${jetbrains.variable} ${space.variable}`}>
+    <html lang="en" style={{ colorScheme: 'dark' }} className={`${bricolage.variable} ${jetbrains.variable} ${space.variable}`}>
       <head>{env.supabaseUrl && <link rel="preconnect" href={env.supabaseUrl} crossOrigin="anonymous" />}</head>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"
-          className="sr-only z-50 rounded-btn border-2 border-ink bg-ember px-4 py-2 font-bold focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+          className="sr-only z-50 rounded-btn border-2 border-line bg-ember px-4 text-coal py-2 font-bold focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
         >
           Skip to content
         </a>

@@ -8,13 +8,13 @@ import { cn } from '@/lib/utils';
  * primary = ink fill + paper text + ember hard shadow; secondary = card fill + ink border; ember = website CTA.
  */
 const buttonVariants = cva(
-  'nb inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn border-2 border-ink font-bold no-underline disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'nb inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn border-2 border-line font-bold no-underline disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-ink text-paper [--sh:4px] [--shc:#ff5b1f]',
+        primary: 'bg-ink text-paper [--sh:4px] [--shc:#f97316]',
         secondary: 'bg-card text-ink [--sh:3px]',
-        ember: 'bg-ember text-ink [--sh:4px]',
+        ember: 'bg-ember text-coal [--sh:4px]',
         ghost: 'border-transparent bg-transparent text-ink [--sh:0px] hover:border-ink',
         danger: 'bg-bad text-ink [--sh:3px]',
       },

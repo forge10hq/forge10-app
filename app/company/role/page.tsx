@@ -23,6 +23,10 @@ import { EmptyState, ErrorState, Forging, PageSkeleton } from '@/components/forg
 import { Markdown } from '@/components/forge/Markdown';
 import { RoleStatusChip, roleStatusLabel } from '@/components/forge/StatusChip';
 import { ROLE_STEPS, roleStage } from '@/lib/roleStage';
+import { dbRoom } from '@/components/shortlist/decisions';
+import { challengePreview } from '@/supabase/functions/_shared/preview';
+import { ForgeFloor } from '@/components/forge/ForgeFloor';
+import { ForgeText } from '@/components/forge/ForgeText';
 import { ShortlistReport, type ShortlistData } from '@/components/forge/ShortlistReport';
 
 type Role = Tables<'roles'>;
@@ -47,7 +51,7 @@ function asRubric(v: unknown): Rubric {
 const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 // Challenge generation runs in the background; the role row carries its state (generation_status).
-const POLL_MS = 3_000;
+const POLL_MS = 1_200;
 /** Offer "Retry" once a run has gone on this long (most finish in 10–60 s). */
 const SLOW_MS = 90_000;
 /** The server gives a run at most ~130 s; past this it was cut off without recording why. */
@@ -66,6 +70,8 @@ function RolePage() {
   const [starting, setStarting] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [genSince, setGenSince] = useState<number | null>(null);
+  // A finished draft waits here while its last words are still being forged on screen.
+  const [finale, setFinale] = useState<{ role: Role; challenge: Challenge } | null>(null);
   const autoRan = useRef(false);
   const lastInstruction = useRef<string | undefined>(undefined);
 
@@ -126,11 +132,16 @@ function RolePage() {
     const tick = async () => {
       const sb = supabase();
       const { data: r } = await sb.from('roles').select('*').eq('id', id).maybeSingle();
-      if (!alive || !r || r.generation_status === 'generating') return;
+      if (!alive || !r) return;
+      if (r.generation_status === 'generating') return setRole(r);
       if (r.generation_status === null) {
         const { data: c } = await sb.from('challenges').select('*').eq('role_id', id).maybeSingle();
         if (!alive) return;
-        setChallenge(c);
+        if (c) {
+          clearInterval(t);
+          setFinale({ role: r, challenge: c });
+          return;
+        }
         toast.success(lastInstruction.current ? 'New draft ready' : 'Your challenge draft is ready');
       }
       setGenSince(null);
@@ -142,6 +153,15 @@ function RolePage() {
       clearInterval(t);
     };
   }, [id, genStatus]);
+
+  const openDraft = useCallback(() => {
+    if (!finale) return;
+    setChallenge(finale.challenge);
+    setRole(finale.role);
+    setGenSince(null);
+    setFinale(null);
+    toast.success(lastInstruction.current ? 'New draft ready' : 'Your challenge draft is ready');
+  }, [finale]);
 
   // Arriving from the intake form: generate once, then drop ?generate=1 from the URL.
   useEffect(() => {
@@ -212,6 +232,8 @@ function RolePage() {
             role={role}
             challenge={challenge}
             starting={starting}
+            finale={finale?.challenge ?? null}
+            onOpenDraft={openDraft}
             running={running}
             since={since}
             genError={failure}
@@ -240,6 +262,8 @@ function ChallengeTab({
   role,
   challenge,
   starting,
+  finale,
+  onOpenDraft,
   running,
   since,
   genError,
@@ -251,6 +275,8 @@ function ChallengeTab({
   role: Role;
   challenge: Challenge | null;
   starting: boolean;
+  finale: Challenge | null;
+  onOpenDraft: () => void;
   running: boolean;
   since: number | null;
   genError: string | null;
@@ -262,7 +288,8 @@ function ChallengeTab({
   const elapsed = useElapsed(running ? since : null);
   const stale = running && elapsed >= STALE_MS;
   const error = stale ? 'Generating stopped before it finished. Please try again.' : genError;
-  if (starting || (running && !stale)) return <GeneratingCard elapsed={running ? elapsed : 0} retrying={starting} onRetry={onRetry} />;
+  if (finale) return <GeneratingCard preview={previewOf(finale)} elapsed={elapsed} retrying={false} onRetry={onRetry} onDone={onOpenDraft} />;
+  if (starting || (running && !stale)) return <GeneratingCard preview={running ? role.generation_preview : null} elapsed={running ? elapsed : 0} retrying={starting} onRetry={onRetry} />;
 
   if (!challenge) {
     return (
@@ -299,34 +326,40 @@ function useElapsed(since: number | null): number {
   return since === null ? 0 : Math.max(0, now - since);
 }
 
-function GeneratingCard({ elapsed, retrying, onRetry }: { elapsed: number; retrying: boolean; onRetry: () => void }) {
-  const slow = elapsed >= SLOW_MS;
+const previewOf = (c: Challenge) => challengePreview(JSON.stringify(c));
+
+/** `onDone` set = the draft is finished; only the last words are still being shown. */
+function GeneratingCard({ preview, elapsed, retrying, onRetry, onDone }: { preview: string | null; elapsed: number; retrying: boolean; onRetry: () => void; onDone?: () => void }) {
+  const slow = !onDone && elapsed >= SLOW_MS;
   return (
     <Card className="flex flex-col gap-5 p-6 sm:p-8" aria-busy="true">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Forging label="Forging your challenge" />
-        <span className="font-mono text-[13px] text-muted" aria-live="off">
-          {elapsed > 0 ? `${Math.round(elapsed / 1000)} s · ` : ''}usually 20–60 seconds
-        </span>
+        {onDone ? (
+          <Button variant="ember" size="sm" onClick={onDone}>
+            Open the draft
+          </Button>
+        ) : (
+          <span className="font-mono text-[13px] text-muted" aria-live="off">
+            {elapsed > 0 ? `${Math.round(elapsed / 1000)} s · ` : ''}usually 20–60 seconds
+          </span>
+        )}
       </div>
       {slow && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-warn px-4 py-3">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border-2 border-line bg-warn px-4 py-3">
           <p className="m-0 text-[15px] leading-[1.5]">This is taking longer than usual. The AI retries on its own, or you can start again.</p>
           <Button variant="secondary" size="sm" onClick={onRetry} disabled={retrying}>
             <RefreshCw aria-hidden="true" /> {retrying ? 'Restarting…' : 'Retry'}
           </Button>
         </div>
       )}
-      <Skeleton className="h-8 w-3/4" />
-      <div className="flex flex-col gap-2">
-        <Skeleton />
-        <Skeleton className="w-11/12" />
-        <Skeleton className="w-4/5" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="w-2/3" />
-        <Skeleton className="w-1/2" />
-      </div>
+      {preview ? (
+        <ForgeText text={preview} everyMs={POLL_MS} onDone={onDone} />
+      ) : (
+        <div className="flex min-h-40 items-center gap-4 text-[17px] text-body">
+          <span className="forge-cursor" aria-hidden="true" /> Heating the metal. Your challenge appears here word by word.
+        </div>
+      )}
     </Card>
   );
 }
@@ -423,7 +456,7 @@ function DraftEditor({
   return (
     <div className="flex flex-col gap-6">
       {/* Action bar */}
-      <div className="z-30 -mx-1 flex md:sticky md:top-[104px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-ink bg-paper px-4 py-3 shadow-hard-3">
+      <div className="z-30 -mx-1 flex md:sticky md:top-[104px] flex-wrap items-center justify-between gap-3 rounded-card border-2 border-line bg-paper px-4 py-3 shadow-hard-3">
         <div className="flex items-center gap-2">
           <Badge tone="warn">Draft</Badge>
           <span className="text-[14px] text-muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
@@ -622,7 +655,7 @@ function RegenerateDialog({ open, onOpenChange, dirty, onConfirm }: { open: bool
               key={q}
               type="button"
               onClick={() => setInstruction(q)}
-              className={cn('nb rounded-chip border-2 border-ink bg-paper px-3 py-1 text-[14px] font-semibold [--sh:2px]', instruction === q && 'bg-ember')}
+              className={cn('nb rounded-chip border-2 border-line bg-paper px-3 py-1 text-[14px] font-semibold [--sh:2px]', instruction === q && 'bg-ember text-coal')}
             >
               {q}
             </button>
@@ -763,6 +796,7 @@ function ApprovedChallenge({ challenge, role }: { challenge: Challenge; role: Ro
 // ── Shortlist tab ────────────────────────────────────────────────────────
 function ShortlistTab({ role, challenge }: { role: Role; challenge: Challenge | null }) {
   const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; list?: ShortlistData | null; company?: string }>({ status: 'loading' });
+  const room = useMemo(() => dbRoom(role.id), [role.id]);
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     const sb = supabase();
@@ -788,7 +822,7 @@ function ShortlistTab({ role, challenge }: { role: Role; challenge: Challenge | 
         body="Once builders have submitted, been screened and interviewed, Forge10 publishes a ranked top 10 with code, interview transcripts and a score breakdown for each person."
       />
     );
-  return <ShortlistReport roleTitle={role.title} companyName={state.company ?? ''} challenge={challenge} shortlist={state.list} />;
+  return <ShortlistReport roleTitle={role.title} companyName={state.company ?? ''} challenge={challenge} shortlist={state.list} room={room} />;
 }
 
 // ── Pipeline tab ─────────────────────────────────────────────────────────
@@ -807,15 +841,6 @@ function PipelineTab({ role }: { role: Role }) {
   }, [load]);
 
   const currentIdx = ROLE_STEPS.indexOf(roleStage(role.status, funnel.data));
-  const tiles: { key: keyof Funnel; label: string }[] = [
-    { key: 'registered', label: 'Registered' },
-    { key: 'submitted', label: 'Submitted' },
-    { key: 'screened', label: 'Screened' },
-    { key: 'invited', label: 'Invited' },
-    { key: 'interviewed', label: 'Interviewed' },
-    { key: 'shortlisted', label: 'Shortlisted' },
-    { key: 'flagged', label: 'Couldn’t explain own code' },
-  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -826,17 +851,11 @@ function PipelineTab({ role }: { role: Role }) {
         {funnel.status === 'error' ? (
           <ErrorState title="Could not load the funnel" onRetry={load} />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {tiles.map((t) => (
-              <Card key={t.key} shadow={3} className="flex flex-col gap-1 p-4">
-                <span className="font-mono text-[12px] font-bold uppercase leading-tight tracking-[0.04em] text-muted">{t.label}</span>
-                {funnel.status === 'loading' ? (
-                  <Skeleton className="my-1 h-9 w-14" />
-                ) : (
-                  <span className="font-mono text-[36px] font-bold leading-none tabular-nums">{funnel.data?.[t.key] ?? 0}</span>
-                )}
-              </Card>
-            ))}
+          <div className="flex flex-col gap-6 rounded-card border-2 border-line bg-card p-5 sm:p-7">
+            {funnel.status === 'loading' ? <Skeleton className="h-28 w-full" /> : <ForgeFloor funnel={funnel.data ?? {}} />}
+            <p className="m-0 border-t-2 border-hairline pt-4 text-[15px] text-body">
+              {funnel.data?.invited ?? 0} invited to the AI interview. {funnel.data?.flagged ?? 0} could not explain their own code.
+            </p>
           </div>
         )}
         <p className="m-0 text-[14px] text-muted">You see counts only until your shortlist is published. Then the Shortlist tab shows the ranked candidates, their code and interview transcripts.</p>
@@ -853,7 +872,7 @@ function PipelineTab({ role }: { role: Role }) {
             return (
               <li key={s} className="flex items-stretch gap-3" aria-current={now ? 'step' : undefined}>
                 <div className="flex flex-col items-center">
-                  <span className={cn('mt-1 size-4 shrink-0 rounded-chip border-2 border-ink', done ? 'bg-ink' : now ? 'bg-ember' : 'bg-card')} />
+                  <span className={cn('mt-1 size-4 shrink-0 rounded-chip border-2 border-line', done ? 'bg-ink' : now ? 'bg-ember' : 'bg-card')} />
                   {i < ROLE_STEPS.length - 1 && <span className={cn('w-[2px] flex-1', done ? 'bg-ink' : 'bg-hairline')} />}
                 </div>
                 <p className={cn('m-0 pb-5 text-[15px]', now ? 'font-bold' : done ? 'text-ink' : 'text-muted')}>

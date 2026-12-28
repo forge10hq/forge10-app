@@ -9,7 +9,7 @@ export function Progress({ className, value = 0, ...props }: React.ComponentProp
   return (
     <ProgressPrimitive.Root
       value={v}
-      className={cn('relative h-3 w-full overflow-hidden rounded-chip border-2 border-ink bg-card', className)}
+      className={cn('relative h-3 w-full overflow-hidden rounded-chip border-2 border-line bg-card', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

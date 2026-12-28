@@ -5,7 +5,8 @@ import { ArrowRight } from 'lucide-react';
 import { useAuth, homeFor } from '@/lib/auth';
 import { env } from '@/lib/env';
 import { Button } from '@/components/ui/button';
-import { Container, Eyebrow } from '@/components/forge/bits';
+import { Container } from '@/components/forge/bits';
+import { Embers } from '@/components/forge/Embers';
 
 const steps = ['Role intake', 'AI challenge', 'Submissions', 'AI screening', 'AI interview', 'Shortlist'];
 
@@ -13,15 +14,15 @@ export default function Home() {
   const { session, profile, loading } = useAuth();
 
   return (
-    <div className="graph-paper min-h-full border-b-2 border-ink">
-      <Container className="flex flex-col gap-10 py-14 sm:py-20">
+    <div className="hero-glow relative min-h-full overflow-hidden border-b-2 border-line">
+      <Embers className="pointer-events-none absolute inset-0 size-full" />
+      <Container className="relative flex flex-col gap-10 py-14 sm:py-20">
         <motion.div
           initial={{ y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
           className="flex max-w-[760px] flex-col gap-6"
         >
-          <Eyebrow>Forge10 app · pilot</Eyebrow>
           <h1 className="m-0 font-display text-[clamp(40px,6vw,72px)] font-extrabold leading-[0.98] tracking-[-0.035em]">
             Hire on <span className="hl">real work</span>, not resumes.
           </h1>
@@ -50,6 +51,9 @@ export default function Home() {
               </>
             )}
           </div>
+          <Link href="/demo" className="w-fit text-[18px] font-bold text-ember-ink underline decoration-2 hover:text-gold">
+            See a live shortlist →
+          </Link>
           {!session && !loading && (
             <p className="m-0 text-[15px] text-muted">
               Already have an account?{' '}
@@ -65,7 +69,7 @@ export default function Home() {
           className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-6"
         >
           {steps.map((s, i) => (
-            <li key={s} className="rounded-card border-2 border-ink bg-card p-4 shadow-hard-3">
+            <li key={s} className="rounded-card border-2 border-line bg-card p-4 shadow-hard-3">
               <span className="font-mono text-[12px] font-bold text-ember-ink">{String(i + 1).padStart(2, '0')}</span>
               <p className="m-0 mt-1 font-bold leading-tight">{s}</p>
             </li>

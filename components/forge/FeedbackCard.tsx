@@ -4,7 +4,7 @@ import type { MyFeedback } from '@/lib/builder';
 /** A builder's own feedback after the role closes: what went well and one thing to improve. Never scores. */
 export function FeedbackCard({ feedback }: { feedback: MyFeedback }) {
   return (
-    <section aria-label="Your feedback" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-paper-2 p-5">
+    <section aria-label="Your feedback" className="flex flex-col gap-3 rounded-card border-2 border-line bg-paper-2 p-5">
       <h3 className="m-0 inline-flex items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[0.06em] text-ember-ink">
         <Sparkles className="size-4" aria-hidden="true" /> Your feedback
       </h3>

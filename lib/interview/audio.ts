@@ -36,9 +36,16 @@ export class Player {
   private ctx: AudioContext | null = null;
   private next = 0;
   private sources = new Set<AudioBufferSourceNode>();
+  private meter: AnalyserNode | null = null;
+  private samples = new Float32Array(512);
 
   private context(): AudioContext {
-    if (!this.ctx) this.ctx = new AudioContext();
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.meter = this.ctx.createAnalyser();
+      this.meter.fftSize = 512;
+      this.meter.connect(this.ctx.destination);
+    }
     return this.ctx;
   }
 
@@ -59,12 +66,21 @@ export class Player {
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(ctx.destination);
+    src.connect(this.meter!);
     const at = Math.max(ctx.currentTime + 0.03, this.next);
     src.start(at);
     this.next = at + buf.duration;
     this.sources.add(src);
     src.onended = () => this.sources.delete(src);
+  }
+
+  /** How loud the interviewer is right now, 0–1 (for the sparks). */
+  get level(): number {
+    if (!this.meter || !this.playing) return 0;
+    this.meter.getFloatTimeDomainData(this.samples);
+    let sum = 0;
+    for (const v of this.samples) sum += v * v;
+    return Math.min(1, Math.sqrt(sum / this.samples.length) * 5);
   }
 
   /** True while queued audio is still playing. */
@@ -93,6 +109,7 @@ export class Player {
     this.stop();
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
+    this.meter = null;
   }
 }
 

@@ -52,7 +52,7 @@ export default function ChallengesPage() {
         <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
           {state.rows.map((c, i) => (
             <motion.li key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i * 0.05, 0.25) }}>
-              <Link href={`/challenge?id=${c.id}`} className="lift flex h-full flex-col gap-4 rounded-card border-2 border-ink bg-card p-5 no-underline [--sh:4px]">
+              <Link href={`/challenge?id=${c.id}`} className="lift flex h-full flex-col gap-4 rounded-card border-2 border-line bg-card p-5 no-underline [--sh:4px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[12px] font-bold uppercase tracking-[0.04em] text-ember-ink">{c.company_name}</span>
                   <span className="inline-flex items-center gap-1 font-mono text-[12px] text-muted">

@@ -1,27 +1,31 @@
 @import 'tailwindcss';
 
-/* ── Design tokens: copied from the Forge10 website (~/Desktop/Forge10/src/app/globals.css).
-   The website wins over the spec's fallback values. App-only additions are marked. ── */
+/* ── Design tokens: "forge at night". Same names as the Forge10 website's tokens, dark values:
+   paper = background, ink = text, ember = molten accent. ── */
 @theme inline {
-  --color-paper: #f4efe6;
-  --color-paper-2: #ebe4d8;
-  --color-card: #fffdf8;
-  --color-ink: #16120f;
-  --color-body: #3f3833;
-  --color-muted: #5b534c;
-  --color-grid: #e4dcce;
-  --color-hairline: #d9d0c2;
-  --color-stone: #a39a8f;
-  --color-ember: #ff5b1f;
+  --color-paper: #0a0a0a;
+  --color-paper-2: #1d1916;
+  --color-card: #141110;
+  --color-coal: #0a0a0a; /* text on ember fills; dark panels */
+  --color-ink: #f6f0e8;
+  --color-body: #d5ccc2;
+  --color-muted: #a89e94;
+  --color-grid: #171412;
+  --color-hairline: #37302b;
+  --color-line: #75675b; /* borders: 3:1 on paper and card */
+  --color-shade: #2a211b; /* hard shadows */
+  --color-stone: #8a8077;
+  --color-ember: #f97316;
+  --color-gold: #fbbf24;
+  --color-steel: #7dd3fc; /* "listening" blue */
   --color-ash: #a8a29e;
   --color-smoke: #d6cfc5;
   --color-soot: #3a332e;
-  /* app-only: ember text on light backgrounds (meets 4.5:1 on paper and card) */
-  --color-ember-ink: #b03a0a;
-  /* app-only: status tints (fills only, text stays ink) */
-  --color-ok: #cfe8c4;
-  --color-warn: #ffe0a3;
-  --color-bad: #f8c9b8;
+  --color-ember-ink: #fb923c; /* ember text on dark */
+  /* status tints (fills only, text stays ink) */
+  --color-ok: #1f4a26;
+  --color-warn: #5a3d0c;
+  --color-bad: #6b2417;
 
   --font-display: 'Bricolage Grotesque', 'Arrows Sans', 'Bricolage Grotesque Fallback', sans-serif;
   --font-sans: 'Bricolage Grotesque', 'Arrows Sans', 'Bricolage Grotesque Fallback', system-ui, sans-serif;
@@ -33,12 +37,12 @@
   --radius-card: 8px;
   --radius-badge: 10px;
 
-  --shadow-hard-3: 3px 3px 0 #16120f;
-  --shadow-hard-4: 4px 4px 0 #16120f;
-  --shadow-hard-5: 5px 5px 0 #16120f;
-  --shadow-hard-6: 6px 6px 0 #16120f;
-  --shadow-hard-8: 8px 8px 0 #16120f;
-  --shadow-ember-8: 8px 8px 0 #ff5b1f;
+  --shadow-hard-3: 3px 3px 0 #2a211b;
+  --shadow-hard-4: 4px 4px 0 #2a211b;
+  --shadow-hard-5: 5px 5px 0 #2a211b;
+  --shadow-hard-6: 6px 6px 0 #2a211b;
+  --shadow-hard-8: 8px 8px 0 #2a211b;
+  --shadow-ember-8: 8px 8px 0 #f97316;
 }
 
 @font-face {
@@ -74,8 +78,8 @@ html {
 }
 body {
   margin: 0;
-  background: #f4efe6;
-  color: #16120f;
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-optical-sizing: auto;
   overflow-x: clip;
@@ -86,32 +90,33 @@ body {
     text-underline-offset: 4px;
   }
   ::selection {
-    background: #ff5b1f;
-    color: #16120f;
+    background: #f97316;
+    color: #0a0a0a;
   }
 }
 
 :focus-visible {
-  outline: 2px solid #16120f;
+  outline: 2px solid var(--color-ember-ink);
   outline-offset: 3px;
 }
 .on-ink :focus-visible {
-  outline-color: #f4efe6;
+  outline-color: var(--color-ink);
 }
 
 /* app-only: graph-paper grid for marketing-like pages (landing, sign-in) */
 .graph-paper {
-  background-color: #f4efe6;
+  background-color: var(--color-paper);
   background-image:
-    linear-gradient(#e4dcce 1px, transparent 1px),
-    linear-gradient(90deg, #e4dcce 1px, transparent 1px);
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
 @layer components {
   /* ── Highlighter ─────────────────────────────────────────────────── */
   .hl {
-    background-image: linear-gradient(transparent 56%, #ff5b1f 56%);
+    color: var(--color-ember-ink);
+    background-image: linear-gradient(transparent 90%, #f97316 90%);
     background-repeat: no-repeat;
     background-size: 100% 100%;
     padding: 0 6px;
@@ -123,7 +128,7 @@ body {
      --sh = resting shadow offset, --shc = shadow colour. */
   .nb,
   .lift {
-    box-shadow: var(--sh, 0px) var(--sh, 0px) 0 var(--shc, #16120f);
+    box-shadow: var(--sh, 0px) var(--sh, 0px) 0 var(--shc, var(--color-shade));
     transition:
       transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
       box-shadow 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -139,12 +144,12 @@ body {
     .nb:not(:disabled):hover,
     .lift:hover {
       transform: translate(-2px, -2px);
-      box-shadow: calc(var(--sh, 0px) + 2px) calc(var(--sh, 0px) + 2px) 0 var(--shc, #16120f);
+      box-shadow: calc(var(--sh, 0px) + 2px) calc(var(--sh, 0px) + 2px) 0 var(--shc, var(--color-shade));
     }
   }
   .nb:not(:disabled):active {
     transform: translate(max(var(--sh, 0px), 2px), max(var(--sh, 0px), 2px));
-    box-shadow: 0 0 0 var(--shc, #16120f);
+    box-shadow: 0 0 0 var(--shc, var(--color-shade));
     transition-duration: 60ms;
   }
   .nb:disabled {
@@ -164,7 +169,7 @@ body {
 
   /* app-only: skeleton block (flat pulse, no gradient) */
   .skeleton {
-    background: #ebe4d8;
+    background: var(--color-paper-2);
     border-radius: 4px;
     animation: pulse-flat 1.3s ease-in-out infinite;
   }
@@ -311,12 +316,161 @@ body {
 /* app-only: candidate drawer slides in from the right */
 @keyframes sheet-in {
   from {
-    transform: translateX(24px);
+    transform: translateX(80px);
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-state='open'] {
     animation: none !important;
+  }
+}
+
+/* ── Forge look: gold shimmer, quote marker, weight sliders ─────────── */
+@property --shimmer {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes shimmer {
+  to {
+    --shimmer: 360deg;
+  }
+}
+@layer components {
+  .gold-shimmer {
+    background:
+      linear-gradient(var(--color-card), var(--color-card)) padding-box,
+      conic-gradient(from var(--shimmer), #92660b, #fbbf24 12%, #fff1c2 18%, #fbbf24 24%, #92660b 45%, #92660b) border-box;
+    animation: shimmer 6s linear infinite;
+  }
+  .proof-mark {
+    color: var(--color-ink);
+    font-weight: 700;
+    background: linear-gradient(rgb(249 115 22 / 0.38), rgb(249 115 22 / 0.38)) no-repeat;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .heat-range {
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    cursor: grab;
+    background: linear-gradient(90deg, #57534e, #ea580c, #fbbf24) 0 50% / var(--v) 6px no-repeat,
+      linear-gradient(var(--color-hairline), var(--color-hairline)) 0 50% / 100% 6px no-repeat;
+  }
+  .heat-range:active {
+    cursor: grabbing;
+  }
+  .heat-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 2px solid var(--color-coal);
+    background: var(--color-ember);
+    box-shadow: 0 0 14px rgb(249 115 22 / 0.6);
+  }
+  .heat-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--color-coal);
+    background: var(--color-ember);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gold-shimmer {
+    animation: none;
+  }
+}
+.hero-glow {
+  background:
+    radial-gradient(60% 50% at 70% 108%, rgb(249 115 22 / 0.28), transparent 70%),
+    var(--color-paper);
+}
+
+/* ── Forged words: white-hot, then cooling to text colour ───────────── */
+@keyframes forged {
+  from {
+    color: #fff1c2;
+    text-shadow: 0 0 18px #f97316;
+  }
+  40% {
+    color: #f97316;
+    text-shadow: 0 0 10px rgb(249 115 22 / 0.7);
+  }
+}
+@keyframes cursor-glow {
+  50% {
+    opacity: 0.35;
+  }
+}
+.forged {
+  animation: forged 1.4s ease-out;
+}
+.forge-cursor {
+  display: inline-block;
+  width: 10px;
+  height: 1.05em;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: #fbbf24;
+  box-shadow: 0 0 16px 3px rgb(249 115 22 / 0.8);
+  animation: cursor-glow 0.8s ease-in-out infinite;
+}
+/* ── Forge floor: embers between stations (down on phones, right on desktop) ── */
+@keyframes floor-down {
+  from {
+    top: 0;
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    top: 100%;
+    opacity: 0;
+  }
+}
+@keyframes floor-right {
+  from {
+    left: 0;
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    left: 100%;
+    opacity: 0;
+  }
+}
+.floor-ember {
+  position: absolute;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 10px 2px #f97316;
+  opacity: 0;
+  animation: floor-down 2.4s linear infinite;
+}
+@media (min-width: 48rem) {
+  .floor-ember {
+    top: -2px;
+    left: 0;
+    animation-name: floor-right;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forged,
+  .forge-cursor,
+  .floor-ember {
+    animation: none;
   }
 }
