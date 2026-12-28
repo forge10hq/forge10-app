@@ -20,6 +20,7 @@ import { Card, Container, Eyebrow, PageTitle } from '@/components/forge/bits';
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/forge/states';
 
 const MINUTES = 15;
+const WINDOW_MS = 20 * 60_000; // the server's hard stop: no reconnects after this
 const SILENCE_MS = 20_000; // voice: nudge the interviewer after ~20 s of silence
 const TEXT_SILENCE_MS = 60_000; // text: reading code and typing takes longer
 const SPEECH_LEVEL = 0.06;
@@ -85,7 +86,9 @@ function Interview({ info, reload }: { info: Info; reload: () => Promise<void> }
   const [room, setRoom] = useState<{ mode: 'voice' | 'text'; headphones: boolean } | null>(null);
   const [done, setDone] = useState(false);
 
-  if (done || info.status === 'completed' || info.status === 'abandoned') return <Done />;
+  if (done || info.status === 'completed') return <Done />;
+  const timeUp = !room && info.status === 'in_progress' && !!info.started_at && new Date(info.started_at).getTime() < new Date().getTime() - WINDOW_MS;
+  if (info.status === 'abandoned' || timeUp) return <Ended />;
   if (info.status === 'scheduled' && info.expires_at && new Date(info.expires_at) < new Date()) {
     return <Container className="py-8"><EmptyState title="This invite has expired" body="Ask the Forge10 team if you still want to interview." /></Container>;
   }
@@ -946,6 +949,20 @@ function TextEngine({ info, startedAt, integrityRef, setQuestion, setPhase, setP
         </div>
       </form>
     </Card>
+  );
+}
+
+// ── ended without a normal finish: time ran out, or the invite was cancelled ──
+function Ended() {
+  return (
+    <Container className="py-8">
+      <EmptyState
+        as="h1"
+        title="This interview has ended"
+        body="If you answered at least two questions, your answers are saved and will be reviewed. If not, ask the Forge10 team for a new invite."
+        action={<Button asChild variant="secondary"><Link href="/builder">Back to my applications</Link></Button>}
+      />
+    </Container>
   );
 }
 
