@@ -121,7 +121,9 @@ Fallback without Docker access: `npx supabase start -x edge-runtime,studio`, the
 
 `supabase/seed.sql` loads fictional data on `npm run db:reset` (and once on hosted, with `--include-seed`):
 
-- `demo-founder@example.com`: owner of "TiffinRoute (demo)" with one live role and one draft role.
+- `forge10hq+demo@gmail.com`: owner of "TiffinRoute (demo)" with one live role and one draft role. On hosted, its sign-in
+  link arrives in the `forge10hq@gmail.com` inbox. A database seeded with the old `demo-founder@example.com` owner needs
+  `supabase/setup/demo_owner_email.sql` once.
 - 12 fictional builders with screened and interviewed submissions, transcripts and evidence: the 10 sample
   candidates from `design/Shortlist.png` plus 2 who could not explain their code; 4 more only registered.
 - Admin: any email in the `admin_emails` table (`forge10hq@gmail.com`). Sign in with it to see `/admin`.
